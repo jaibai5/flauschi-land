@@ -170,7 +170,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 
   <div id="modal" class="modal"><div class="card" id="mCard"></div></div>
 </div>
-<script>window.FLMETA = {"version":"0.5.0","built":"28.11.2026 18:46","credits":[["Idee, Konzept, Architektur, Projektleitung und Tests","M.G."],["Programmiert von","KI Claude Opus 5.5 (Anthropic)"]],"note":"Gemeinsames Belohnungsspiel der Flauschi-Lernapps. Tickets kommen aus den Lernapps (Flauschi-Konto auf diesem Gerät). Alle Figuren und Monster selbst gestaltet; Bäume, Blumen und Steine in 3D aus den freien Kenney-Paketen (CC0, kenney.nl), 3D mit three.js (MIT). Keine Daten nach außen, keine Werbung, keine Käufe."};</script>
+<script>window.FLMETA = {"version":"0.6.0","built":"02.12.2026 19:01","credits":[["Idee, Konzept, Architektur, Projektleitung und Tests","M.G."],["Programmiert von","KI Claude Opus 5.5 (Anthropic)"]],"note":"Gemeinsames Belohnungsspiel der Flauschi-Lernapps. Tickets kommen aus den Lernapps (Flauschi-Konto auf diesem Gerät). Alle Figuren und Monster selbst gestaltet; Bäume, Blumen und Steine in 3D aus den freien Kenney-Paketen (CC0, kenney.nl), 3D mit three.js (MIT). Keine Daten nach außen, keine Werbung, keine Käufe."};</script>
 <script>/* Flauschi-Konto v1 – gemeinsames Punktekonto aller Flauschi-Lernapps (Klarinette, Englisch, Mathe, …).
    Vertrag: docs/FLAUSCHI_KONTO.md. Diese Datei wird in jede Lern-App unverändert kopiert (Prüfsumme vergleichen).
    Funktioniert nur, wenn alle Apps unter derselben Herkunft laufen: https://jaibai5.github.io/<app>/
@@ -253,7 +253,12 @@ const P = FL.PHYS = { G: 32, JUMP: 12.5, JUMP2: 11, RUN: 5.2, ACC: 45, AIR: 30, 
   // Windböen schieben in der Luft nach rechts (WIND Einheiten/s)
   SAND: 0.55, SINK: 0.4, SINK_MAX: 0.6, WIND: 3.0,
   // ab Land 7: Flöße schaukeln auf den Wellen (BOB hoch und runter, Takt BOB_W), treibende Flöße fahren hin und her (Takt DRIFT_W)
-  BOB: 0.15, BOB_W: 2.4, DRIFT_W: 0.9 };
+  BOB: 0.15, BOB_W: 2.4, DRIFT_W: 0.9,
+  // ab Land 8: Schwimmen (L.swim). Sprungknopf = Schwimmzug nach oben (STROKE), langsames Sinken (SW_G bis SW_FALL), oben die Wasseroberfläche (L.surf).
+  // Feste Felsen L.rocks [x0, x1, unten, oben]: von keiner Seite durchlässig, oben kann man stehen.
+  SWIM: 4.2, SW_ACC: 22, SW_G: 10, STROKE: 4.6, SW_FALL: -2.6, SW_BOUNCE: 5.5,
+  // ab Land 9: Strömungen L.flow [x0, x1, unten, oben, vx, vy] schieben die Figur, Blasenschlote L.vents [x, Breite, Höhe] heben sie
+  VENT: 26, VENT_MAX: 6.5 };
 FL.DT = DT;
 
 /* ---------- Monster ---------- */
@@ -284,7 +289,12 @@ const MON = FL.MON = {
   thrower: { sp: 0.7, w: 0.9, h: 0.9, hp: 1, col: 0xb07a3a, every: 2.8, near: 8, T: 1.05, vy: 6.5 },
   // neu ab Land 7: Springfisch (springt im Bogen aus dem Wasser, vorher Blasen), Sturzmöwe (Flieger: kreist oben, kreischt, stürzt sich schräg herab)
   fish:    { sp: 0, w: 0.8, h: 0.6, hp: 1, col: 0xff8a3a, under: 1.7, air: 1.15, H: 3.0, warn: 0.7 },
-  diver:   { sp: 1.4, w: 0.9, h: 0.6, hp: 1, col: 0xf4f4f4, fly: 4.2, near: 4.5, aim: 0.75, dive: 7.5, cd: 2.6 }
+  diver:   { sp: 1.4, w: 0.9, h: 0.6, hp: 1, col: 0xf4f4f4, fly: 4.2, near: 4.5, aim: 0.75, dive: 7.5, cd: 2.6 },
+  // neu ab Land 8 (unter Wasser): Kugelfisch (schwimmt hin und her, bläst sich auf: dann Stacheln, nicht draufspringen),
+  // Seeigel (sitzt am Boden, immer stachelig: ausweichen), Rochen (gleitet in großen Wellen durchs Wasser)
+  puffer:  { sp: 0.8, w: 0.9, h: 0.8, hp: 1, col: 0xffd23f, cyc: 4.4, warn: 1.5, out: 2.3, big: 1.5 },
+  urchin:  { sp: 0.25, w: 0.8, h: 0.6, hp: 1, col: 0x5a3a8a },
+  ray:     { sp: 0, w: 1.4, h: 0.5, hp: 1, col: 0x5a8ad6 }
 };
 const BOSS = FL.BOSS = {
   puschel: { name: 'Puschel-Brummi', w: 2.0, h: 1.9, hp: 2, roll: 4.2, stomps: 2, tired: 3.6, wave: 5.5, waveH: 0.6, hop: 7 },
@@ -299,9 +309,13 @@ const BOSS = FL.BOSS = {
   // Riesen-Sandwurm: taucht unter, der Sand bewegt sich dort, wo die Figur steht (Warnung), dann springt er im Bogen heraus; nach 3 Bögen bleibt er erschöpft liegen
   sabbel:  { name: 'Sabbel', w: 1.5, h: 1.3, hp: 3, arcs: 3, under: 0.5, warn: 1.1, air: 1.3, span: 6.5, H: 3.4, rise: 0.5, tired: 3.6 },
   // Krake am Floß: hebt einen Arm (Warnung), schlägt aufs Wasser (Wellen über das Floß), wirft Seesterne im Bogen, dann ist sie müde
-  tenta:   { name: 'Tentakula', w: 2.4, h: 2.0, hp: 3, slams: 2, raise: 0.9, wave: 5, waveH: 0.6, throws: 3, every: 0.8, tired: 3.6 }
+  tenta:   { name: 'Tentakula', w: 2.4, h: 2.0, hp: 3, slams: 2, raise: 0.9, wave: 5, waveH: 0.6, throws: 3, every: 0.8, tired: 3.6 },
+  // Riesen-Kugelfisch: schwimmt zur Figur, bläst sich auf (Warnung), schießt zweimal kleine Stacheln rundherum, dann wird er schlapp und klein und sinkt zu Boden
+  plustro: { name: 'Plustro', w: 1.8, h: 1.5, hp: 3, fly: 2.5, sp: 2.2, swim: 1.8, puff: 1.0, volleys: 2, every: 1.0, spikes: 8, ssp: 4.2, life: 1.5, big: 1.5, small: 0.7, tired: 3.6 },
+  // Riesen-Anglerfisch: lockt mit der Laterne, macht das Licht aus (nur seine Laterne blinkt: Warnung), schnappt dorthin, wo die Figur war (×3), dann sinkt er müde herab
+  funzel:  { name: 'Funzel', w: 2.2, h: 1.6, hp: 4, fly: 2.5, sp: 1.8, lure: 1.6, aim: 1.0, snaps: 3, dash: 10, over: 2.0, rest: 0.45, tired: 3.6 }
 };
-const HURT_STATES = { roll: 1, stomp: 1, hop: 1, leap: 1, arc: 1 };
+const HURT_STATES = { roll: 1, stomp: 1, hop: 1, leap: 1, arc: 1, snap: 1 };
 
 /* ---------- Lauf anlegen ---------- */
 FL.newRun = (L) => {
@@ -324,6 +338,7 @@ function newMon(type, x, patrol, i, base) {
   if (type === 'hail') m.ft = (i * 0.9) % 2;
   if (type === 'diver') { m.ph = 'fly'; m.dy = 0; m.cd = 1; }
   if (type === 'fish') { m.n = -1; m.fy = -1; }
+  if (type === 'urchin' && !m.patrol) m.vx = 0;
   return m;
 }
 function newBoss(L) {
@@ -354,6 +369,8 @@ function supports(L) {
   const s = [];
   FL.trees(L).forEach(t => s.push({ x: t.x, y: t.h, w: t.cw * 2, kind: 'tree' }));
   FL.cloudList(L).forEach(c => s.push({ x: c.x, y: c.y, w: c.w, kind: 'cloud', bounce: c.bounce, lily: c.lily, brittle: c.brittle, bob: c.bob, drift: c.drift, ph: c.ph, ci: c.i }));
+  // Felsen: oben kann man stehen (Breite passend zur seitlichen Kollision, sonst hinge die Figur an der Kante)
+  (L.rocks || []).forEach(r => s.push({ x: (r[0] + r[1]) / 2, y: r[3], w: r[1] - r[0] + 2 * (P.PW * 0.4 - P.PW * 0.3), kind: 'rock' }));
   L._dyn = s.filter(x => x.lily || x.brittle);
   return (L._sup = s);
 }
@@ -386,7 +403,7 @@ const ev = (st, type, x, y, extra) => { if (st.ev) st.ev.push(Object.assign({ ty
 
 function hurt(st, dir) {
   const p = st.p; if (p.inv > 0 || st.down || st.done) return;
-  st.hearts--; st.hurts++; p.inv = P.INV; p.knock = P.KNOCK; p.vx = -dir * 7; p.vy = 7; p.ground = false; p.salto = 0;
+  const sw = st.L.swim; st.hearts--; st.hurts++; p.inv = P.INV; p.knock = P.KNOCK; p.vx = -dir * (sw ? 5 : 7); p.vy = sw ? 3.5 : 7; p.ground = false; p.salto = 0;
   ev(st, 'hurt', p.x, p.y);
   if (st.arena) { st.bossHurts = (st.bossHurts || 0) + 1; if (st.bossHurts === 2) ev(st, 'bosshelp', p.x, p.y); }
   if (st.hearts <= 0) { st.hearts = 0; st.down = true; ev(st, 'down', p.x, p.y); }
@@ -397,17 +414,19 @@ FL.step = (st, inp) => {
   if (st.down || st.done) return st;
   const L = st.L, p = st.p, dt = DT; st.t += dt; inp = inp || {};
   // Bewegung
-  const want = p.knock > 0 ? 0 : (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
+  const want = p.knock > 0 ? 0 : (inp.r ? 1 : 0) - (inp.l ? 1 : 0), SW = !!L.swim;
   const mud = p.ground && !p.on && L.mud && L.mud.some(m => p.x > m[0] && p.x < m[1]); // Schlamm bremst
   // Treibsand: bremst und lässt langsam einsinken (je tiefer, desto langsamer und desto schwächer der Sprung); in der Luft kommt man wieder heraus
   const sand = p.ground && !p.on && L.sand && L.sand.some(m => p.x > m[0] && p.x < m[1]);
   if (sand) { if (!p.sk) ev(st, 'sand', p.x, p.y); p.sk = Math.min(P.SINK_MAX, (p.sk || 0) + P.SINK * dt); } else if (p.sk) p.sk = Math.max(0, p.sk - 3 * dt);
   const sk = sand ? p.sk / P.SINK_MAX : 0;
   if (p.knock > 0) p.knock -= dt;
-  else { const acc = p.ground ? P.ACC : P.AIR, tgt = want * P.RUN * (mud ? P.MUD : sand ? P.SAND * (1 - 0.45 * sk) : 1); if (p.vx < tgt) p.vx = Math.min(tgt, p.vx + acc * dt); else if (p.vx > tgt) p.vx = Math.max(tgt, p.vx - acc * dt); }
+  else { const acc = SW ? P.SW_ACC : p.ground ? P.ACC : P.AIR, tgt = want * (SW ? P.SWIM : P.RUN * (mud ? P.MUD : sand ? P.SAND * (1 - 0.45 * sk) : 1)); if (p.vx < tgt) p.vx = Math.min(tgt, p.vx + acc * dt); else if (p.vx > tgt) p.vx = Math.max(tgt, p.vx - acc * dt); }
   if (want) p.face = want;
   if (inp.jp && p.knock <= 0) {
-    if (p.ground) { p.vy = P.JUMP * (1 - 0.25 * sk); p.ground = false; p.jumps = 1; p.on = null; ev(st, 'jump', p.x, p.y); }
+    // unter Wasser: jeder Druck ist ein Schwimmzug (beliebig oft, keine Luftanzeige)
+    if (SW) { p.vy = Math.max(p.vy, P.STROKE); p.ground = false; p.on = null; p.jumps = 1; ev(st, 'swim', p.x, p.y); }
+    else if (p.ground) { p.vy = P.JUMP * (1 - 0.25 * sk); p.ground = false; p.jumps = 1; p.on = null; ev(st, 'jump', p.x, p.y); }
     else if (p.jumps < 2) { p.vy = P.JUMP2; p.jumps = 2; p.salto = 1; ev(st, 'jump2', p.x, p.y); }
   }
   if (p.salto > 0) p.salto = Math.max(0, p.salto - dt * 1.8);
@@ -416,8 +435,24 @@ FL.step = (st, inp) => {
   supports(L); if (L._dyn.length) stepDyn(st, on0, dt);
   // auf einem Floß: fährt und schaukelt mit
   if (on0 && on0.bob && wasOn) { const t0 = st.t - dt; p.x += supX(st, on0) - supX(st, on0, t0); p.y += supY(st, on0) - supY(st, on0, t0); }
-  p.vy = Math.max(P.FALL, p.vy - P.G * dt);
+  p.vy = SW ? Math.max(P.SW_FALL, p.vy - P.SW_G * dt) : Math.max(P.FALL, p.vy - P.G * dt);
   p.x += p.vx * dt; p.y += p.vy * dt;
+  // Strömung schiebt (auch am Boden, aber nicht in ihn hinein); Blasenschlot hebt
+  let fl = null, vent = null;
+  if (L.flow) for (const f of L.flow) if (p.x > f[0] && p.x < f[1] && p.y + 0.5 > f[2] && p.y + 0.5 < f[3]) { fl = f; p.x += f[4] * dt; if (!(wasG && f[5] < 0)) p.y += f[5] * dt; }
+  if (L.vents) for (const v of L.vents) if (Math.abs(p.x - v[0]) < v[1] / 2 && p.y < v[2]) { vent = v; p.vy = Math.min(P.VENT_MAX, p.vy + P.VENT * dt); }
+  if (fl && fl !== p.fl) ev(st, 'flow', p.x, p.y, { vx: fl[4], vy: fl[5] }); p.fl = fl;
+  if (vent && vent !== p.vent) ev(st, 'vent', vent[0], p.y); p.vent = vent;
+  // Wasseroberfläche: weiter hinauf geht es nicht
+  if (SW && L.surf && p.y + P.PH > L.surf) { p.y = L.surf - P.PH; if (p.vy > 0) p.vy = 0; }
+  // feste Felsen: von oben draufstellen, von unten Kopf stoßen, seitlich aufhalten
+  if (L.rocks) for (const r of L.rocks) {
+    const hw = P.PW * 0.4;
+    if (p.x + hw <= r[0] || p.x - hw >= r[1] || p.y >= r[3] || p.y + P.PH <= r[2]) continue;
+    if (py0 >= r[3] - 0.05) p.y = r[3];
+    else if (py0 + P.PH <= r[2] + 0.05) { p.y = r[2] - P.PH; if (p.vy > 0) p.vy = 0; }
+    else { p.x = px0 <= (r[0] + r[1]) / 2 ? r[0] - hw : r[1] + hw; p.vx = 0; }
+  }
   // Windböe: trägt Sprünge weiter nach rechts
   if (!wasOn && !wasG && L.wind && L.wind.some(w => p.x > w[0] && p.x < w[1])) p.x += P.WIND * dt;
   // Grenzen: Levelanfang, Endgegner-Arena
@@ -438,7 +473,7 @@ FL.step = (st, inp) => {
     const snap = wasG && !on && best > -50 && py0 - best < 0.35 ? 0.35 : 0;
     if (p.y <= best + snap) { p.y = best; p.vy = 0; p.ground = true; p.jumps = 0; p.on = on; p.salto = 0; }
     // Sprungwolke: federt hoch, zählt als erster Sprung (ein Doppelsprung geht danach noch)
-    if (p.ground && on && on.bounce) { p.vy = P.SPRING; p.ground = false; p.jumps = 1; p.on = null; ev(st, 'spring', p.x, p.y); }
+    if (p.ground && on && on.bounce && !SW) { p.vy = P.SPRING; p.ground = false; p.jumps = 1; p.on = null; ev(st, 'spring', p.x, p.y); }
   }
   // Seerosen, morsche Äste und treibende Flöße sind keine sicheren Stellen; ein schaukelndes Floß schon (dann zurück auf seine Mitte, aktuelle Höhe)
   if (p.ground && !(p.on && (p.on.lily || p.on.brittle || p.on.drift))) { p.sx = p.x; p.sy = p.y; p.sOn = p.on && p.on.bob ? p.on : null; }
@@ -461,7 +496,15 @@ FL.step = (st, inp) => {
   for (let i = 0; i < st.mons.length; i++) stepMon(st, st.mons[i], py0);
   // Hagelkörner: fallen und zerspringen am Boden
   for (let i = st.shots.length - 1; i >= 0; i--) {
-    const s = st.shots[i]; s.vy = Math.max(-MON.hail.fall, s.vy - 14 * dt); s.y += s.vy * dt; if (s.vx) s.x += s.vx * dt;
+    const s = st.shots[i];
+    if (s.ng) {
+      // Stacheln unter Wasser: fliegen gerade, eine kurze Strecke
+      s.x += s.vx * dt; s.y += s.vy * dt; s.t = (s.t || 0) + dt;
+      if (s.t > s.life || s.y < 0.05 || s.y > (L.surf || 99)) { st.shots.splice(i, 1); continue; }
+      if (overlap(p.x, p.y, P.PW * 0.7, P.PH * 0.85, s.x, s.y - 0.12, 0.26, 0.26)) { st.shots.splice(i, 1); hurt(st, p.x < s.x ? 1 : -1); }
+      continue;
+    }
+    s.vy = Math.max(-MON.hail.fall, s.vy - 14 * dt); s.y += s.vy * dt; if (s.vx) s.x += s.vx * dt;
     const g = groundAt(L, s.x);
     if (s.y <= g + 0.15 && s.vy < 0) { st.shots.splice(i, 1); ev(st, 'crack', s.x, g, { k: s.k }); continue; }
     if (L.water && g < -50 && s.y < -0.1) { st.shots.splice(i, 1); ev(st, 'crack', s.x, 0, { k: 'water' }); continue; } // ins Wasser geplumpst
@@ -492,7 +535,7 @@ function stepMon(st, m, py0) {
   if (m.type === 'charger') {
     if (m.cd > 0) m.cd -= dt;
     if (m.state === 'charge') { m.ct -= dt; if (m.ct <= 0) { m.state = 'walk'; m.cd = 1.5; m.vx = Math.sign(m.vx) * d.sp; } }
-    else if (m.cd <= 0 && Math.abs(p.x - m.x) < 6 && p.y < 1.0) { m.state = 'charge'; m.ct = 1.2; m.vx = (p.x > m.x ? 1 : -1) * 5; ev(st, 'charge', m.x, m.y); }
+    else if (m.cd <= 0 && Math.abs(p.x - m.x) < 6 && (L.swim ? Math.abs(p.y - m.y) < 1.3 : p.y < 1.0)) { m.state = 'charge'; m.ct = 1.2; m.vx = (p.x > m.x ? 1 : -1) * 5; ev(st, 'charge', m.x, m.y); }
     m.x += m.vx * dt;
     const lo = m.x0 - m.patrol - 2, hi = m.x0 + m.patrol + 2;
     if (m.x < lo) { m.x = lo; m.vx = Math.abs(m.vx); } if (m.x > hi) { m.x = hi; m.vx = -Math.abs(m.vx); }
@@ -539,6 +582,8 @@ function stepMon(st, m, py0) {
       if (m.cd <= 0 && m.dy >= 0 && Math.abs(p.x - m.x) < d.near && p.y < gy() + d.fly - 1.8) { m.ph = 'aim'; m.at = d.aim; m.vx = p.x < m.x ? -0.01 : 0.01; ev(st, 'screech', m.x, m.y); }
     } else if (m.ph === 'aim') { m.at -= dt; if (m.at <= 0) { const dx = p.x - m.x, dy = p.y + 0.4 - m.y, l = Math.hypot(dx, dy) || 1; m.ph = 'dive'; m.dvx = dx / l * d.dive; m.dvy = dy / l * d.dive; m.vx = m.dvx; m.ty = Math.max(gy() + 0.15, p.y + 0.4); m.dt0 = 0; } }
     else if (m.ph === 'dive') { m.x += m.dvx * dt; m.dy += m.dvy * dt; m.dt0 += dt; if (gy() + d.fly + m.dy <= m.ty || m.dt0 > 1.2) { m.ph = 'fly'; m.cd = d.cd; m.vx = Math.sign(m.dvx || 1) * d.sp; } }
+  } else if (m.type === 'ray') {
+    m.x = m.x0 + Math.sin(m.t * 0.5) * m.patrol; m.vx = Math.cos(m.t * 0.5);
   } else if (m.type !== 'hover') walk(m, dt);
   if (m.safe > 0) m.safe -= dt;
   const g = gy();
@@ -550,7 +595,9 @@ function stepMon(st, m, py0) {
   if (m.type === 'wisp') m.y = g + 0.9 + Math.sin(m.t * 1.8) * 0.4;
   if (m.type === 'fish') m.y = g + m.fy;
   if (m.type === 'diver') m.y = g + d.fly + m.dy + (m.ph === 'aim' ? Math.sin(m.t * 40) * 0.05 : m.ph === 'fly' ? Math.sin(m.t * 2.5) * 0.15 : 0);
-  if (m.type === 'spiky') { const ph = m.t % d.cyc; m.warn = ph >= d.warn && ph < d.out; m.spk = ph >= d.out; }
+  if (m.type === 'spiky' || m.type === 'puffer') { const ph = m.t % d.cyc; m.warn = ph >= d.warn && ph < d.out; m.spk = ph >= d.out; }
+  if (m.type === 'puffer') { const k = m.spk ? d.big : 1; m.w = d.w * k; m.h = d.h * k; m.y = g + Math.sin(m.t * 1.5) * 0.2 - (m.h - d.h) / 2; }
+  if (m.type === 'ray') m.y = g + 0.6 + Math.sin(m.t * 1.1) * 0.9;
   if (m.type === 'hail') {
     m.y = g + d.fly + Math.sin(m.t * 2.2) * 0.15; m.ft += dt;
     if (m.ft > d.every && Math.abs(p.x - m.x) < d.near) { m.ft = 0; st.shots.push({ x: m.x, y: m.y - 0.05, vy: -0.5 }); ev(st, 'hail', m.x, m.y); }
@@ -562,11 +609,11 @@ function stepMon(st, m, py0) {
   if (m.type === 'fish' && m.fy < -0.4) return; // Springfisch unter Wasser: harmlos
   if (!overlap(p.x, p.y, P.PW * 0.85, P.PH * 0.9, m.x, m.y, m.w * 0.9, m.h)) return;
   if (p.vy < 0 && py0 >= m.y + m.h * 0.45) {
-    if (m.type === 'spiky' && m.spk) { hurt(st, p.x < m.x ? 1 : -1); p.vy = 8; return; } // Stacheln draußen: autsch
+    if ((m.type === 'spiky' || m.type === 'puffer') && m.spk || m.type === 'urchin') { hurt(st, p.x < m.x ? 1 : -1); p.vy = st.L.swim ? 4 : 8; return; } // Stacheln draußen: autsch
     m.hp--; st.stomps++;
     if (m.hp <= 0) { m.state = 'sleep'; m.y = g; m.jy = 0; if (m.type === 'popper') m.up = 1; ev(st, 'stomp', m.x, m.y + m.h, { m: m.type }); if (m.type === 'splitter') split(st, m); }
     else { m.w *= 0.85; m.h *= 0.85; m.vx = Math.sign(m.vx || -1) * d.sp * 1.6; ev(st, 'hit', m.x, m.y + m.h); }
-    p.vy = m.type === 'bouncer' && m.hp <= 0 ? P.SUPER : P.BOUNCE; p.jumps = 1; p.y = Math.max(p.y, m.y + m.h * 0.6);
+    p.vy = st.L.swim ? P.SW_BOUNCE : m.type === 'bouncer' && m.hp <= 0 ? P.SUPER : P.BOUNCE; p.jumps = 1; p.y = Math.max(p.y, m.y + m.h * 0.6);
   } else if (!(m.safe > 0)) hurt(st, p.x < m.x ? 1 : -1);
 }
 function walk(m, dt) {
@@ -596,6 +643,8 @@ function stepBoss(st, py0) {
   else if (b.type === 'knorz') stepKnorz(st, b, d, p, lo, hi);
   else if (b.type === 'sabbel') stepSabbel(st, b, d, p, lo, hi);
   else if (b.type === 'tenta') stepTenta(st, b, d, p, lo, hi);
+  else if (b.type === 'plustro') stepPlustro(st, b, d, p, lo, hi);
+  else if (b.type === 'funzel') stepFunzel(st, b, d, p, lo, hi);
   else if (b.state === 'roar') { if (b.t > 1.4) { b.state = 'roll'; b.t = 0; b.dir = p.x < b.x ? -1 : 1; } }
   else if (b.state === 'roll') {
     b.x += b.dir * d.roll * dt;
@@ -621,15 +670,16 @@ function stepBoss(st, py0) {
   }
   if (b.state === 'free' || b.state === 'hit') return;
   if (!overlap(p.x, p.y, P.PW * 0.85, P.PH * 0.9, b.x, b.y, b.w * 0.85, b.h)) return;
+  if (b.spk) { hurt(st, p.x < b.x ? 1 : -1); return; } // aufgeblasen mit Stacheln: von keiner Seite anfassen
   // müde: großzügiger Treffer (auch von etwas tiefer)
   if (p.vy < 0 && py0 >= b.y + b.h * (b.state === 'tired' ? 0.4 : 0.55)) {
-    p.vy = P.BOUNCE * 1.1; p.jumps = 1; p.y = Math.max(p.y, b.y + b.h * 0.7);
+    p.vy = L.swim ? P.SW_BOUNCE : P.BOUNCE * 1.1; p.jumps = 1; p.y = Math.max(p.y, b.y + b.h * 0.7);
     if (b.state === 'tired') { b.hp--; b.state = 'hit'; b.t = 0; st.waves.length = 0; st.bolts.length = 0; ev(st, 'bosshit', b.x, b.h, { hp: b.hp }); }
     else ev(st, 'boing', b.x, b.h);
   } else if (HURT_STATES[b.state]) hurt(st, p.x < b.x ? 1 : -1);
 }
 function bossFree(st, b) {
-  b.state = 'free'; b.t = 0; st.bolts.length = 0; st.waves.length = 0;
+  b.state = 'free'; b.t = 0; b.spk = false; b.dark = false; st.bolts.length = 0; st.waves.length = 0; if (st.L.swim) st.shots.length = 0;
   st.mons.forEach(m => { if (m.mini && m.state !== 'sleep') { m.state = 'sleep'; m.jy = 0; m.y = 0; } });
   ev(st, 'free', b.x, b.h);
 }
@@ -746,6 +796,52 @@ function stepTenta(st, b, d, p, lo, hi) {
   else if (b.state === 'hit') { if (b.t > 1.0) { if (b.hp <= 0) bossFree(st, b); else { b.n = 0; raise(); } } }
 }
 
+// Plustro: swim (zur Figur) -> puff (bläst sich auf) -> shoot ×n (Stacheln rundherum) -> shrink (schlapp, klein, sinkt) -> tired -> grow -> swim …
+const toward = (v, tgt, mx) => v + Math.max(-mx, Math.min(mx, tgt - v));
+function stepPlustro(st, b, d, p, lo, hi) {
+  const dt = DT, go = s => { b.state = s; b.t = 0; }, top = st.L.surf || 8;
+  const size = k => { const cy = b.y + b.h / 2; b.w = d.w * k; b.h = d.h * k; b.y = Math.max(0, Math.min(top - b.h, cy - b.h / 2)); };
+  if (b.state === 'roar') { if (b.t > 1.4) go('swim'); }
+  else if (b.state === 'swim') {
+    // schwimmt zur Figur, bleibt aber etwas weg, auf ihrer Höhe
+    const tx = Math.max(lo, Math.min(hi, p.x + (b.x > p.x ? 3.2 : -3.2))), ty = Math.max(0.3, Math.min(top - b.h - 0.3, p.y + 0.5 - b.h / 2));
+    b.x = toward(b.x, tx, d.sp * dt); b.y = toward(b.y, ty, d.sp * 0.7 * dt); b.dir = p.x < b.x ? -1 : 1;
+    if (b.t > d.swim) { go('puff'); ev(st, 'puff', b.x, b.y + b.h); }
+  } else if (b.state === 'puff') { size(1 + (d.big - 1) * Math.min(1, b.t / d.puff)); if (b.t >= d.puff) { b.spk = true; b.n = 0; go('shoot'); } }
+  else if (b.state === 'shoot') {
+    if (b.n < d.volleys && b.t >= b.n * d.every) {
+      b.n++; const cx = b.x, cy = b.y + b.h / 2, off = b.n % 2 ? 0 : Math.PI / d.spikes;
+      for (let k = 0; k < d.spikes; k++) { const a = off + k / d.spikes * Math.PI * 2; st.shots.push({ x: cx + Math.cos(a) * b.w * 0.5, y: cy + Math.sin(a) * b.h * 0.5 + 0.12, vx: Math.cos(a) * d.ssp, vy: Math.sin(a) * d.ssp, k: 'spike', ng: true, life: d.life }); }
+      ev(st, 'spikes', cx, cy);
+    }
+    if (b.n >= d.volleys && b.t > (d.volleys - 1) * d.every + 0.8) { b.spk = false; go('shrink'); ev(st, 'pfft', b.x, b.y + b.h); }
+  } else if (b.state === 'shrink') { size(d.big - (d.big - d.small) * Math.min(1, b.t / 0.6)); b.y = Math.max(0, b.y - 2.5 * dt); if (b.t > 0.6 && b.y <= 0) { b.y = 0; go('tired'); ev(st, 'tired', b.x, b.h); } }
+  else if (b.state === 'tired') { if (b.t > FL.tiredTime(st)) go('grow'); }
+  else if (b.state === 'grow') { size(d.small + (1 - d.small) * Math.min(1, b.t / 0.5)); if (b.t >= 0.5) go('swim'); }
+  else if (b.state === 'hit') { if (b.t > 1.0) { if (b.hp <= 0) bossFree(st, b); else go('grow'); } }
+  else if (b.state === 'free') { if (b.h < d.h) size(Math.min(1, b.h / d.h + dt)); b.y = Math.min(2, b.y + dt * 0.8); }
+}
+// Funzel: lure (lockt mit der Laterne) -> aim (Licht aus, Laterne blinkt, merkt sich die Stelle der Figur) -> snap (schnappt dorthin) -> rest … ×n -> sink -> tired -> lure …
+function stepFunzel(st, b, d, p, lo, hi) {
+  const dt = DT, go = s => { b.state = s; b.t = 0; }, top = st.L.surf || 8;
+  const aim = () => { go('aim'); b.dark = true; b.tx = Math.max(lo, Math.min(hi, p.x)); b.ty = Math.max(0, Math.min(top - b.h, p.y + 0.5 - b.h / 2)); b.dir = b.tx < b.x ? -1 : 1; ev(st, 'lure', b.x, b.y + b.h); };
+  if (b.state === 'roar') { if (b.t > 1.4) go('lure'); }
+  else if (b.state === 'lure') {
+    const tx = Math.max(lo, Math.min(hi, p.x + (b.x > p.x ? 5 : -5))), ty = Math.max(0.3, Math.min(top - b.h - 0.3, p.y + 0.5 - b.h / 2));
+    b.x = toward(b.x, tx, d.sp * dt); b.y = toward(b.y, ty, d.sp * 0.7 * dt); b.dir = p.x < b.x ? -1 : 1;
+    if (b.t > d.lure) { b.n = 0; aim(); }
+  } else if (b.state === 'aim') { if (b.t >= d.aim) { const dx = b.tx - b.x, dy = b.ty - b.y, l = Math.hypot(dx, dy) || 1; b.vx = dx / l * d.dash; b.vy = dy / l * d.dash; b.left = l + d.over; go('snap'); ev(st, 'snap', b.x, b.y + b.h / 2); } }
+  else if (b.state === 'snap') {
+    const nx = Math.max(lo, Math.min(hi, b.x + b.vx * dt)), ny = Math.max(0, Math.min(top - b.h, b.y + b.vy * dt)), moved = Math.hypot(nx - b.x, ny - b.y);
+    b.x = nx; b.y = ny; b.left -= d.dash * dt;
+    if (b.left <= 0 || moved < d.dash * dt * 0.2) { b.n++; go('rest'); }
+  } else if (b.state === 'rest') { if (b.t >= d.rest) { if (b.n < d.snaps) aim(); else { b.dark = false; go('sink'); ev(st, 'lighton', b.x, b.y); } } }
+  else if (b.state === 'sink') { b.y = Math.max(0, b.y - 3 * dt); if (b.y <= 0) { go('tired'); ev(st, 'tired', b.x, b.h); } }
+  else if (b.state === 'tired') { if (b.t > FL.tiredTime(st)) go('lure'); }
+  else if (b.state === 'hit') { b.dark = false; if (b.t > 1.0) { if (b.hp <= 0) bossFree(st, b); else go('lure'); } }
+  else if (b.state === 'free') { b.y = Math.min(2, b.y + dt * 0.8); }
+}
+
 // Müde-Zeit: wird länger, wenn die Figur in der Arena schon Herzen verloren hat (kleine Hilfe)
 FL.tiredTime = st => BOSS[st.boss.type].tired + Math.min(2, (st.bossHurts || 0) * 0.5);
 
@@ -783,7 +879,13 @@ const PLANS = [];
 [1, 0, -1].forEach(mv => (mv > 0 ? [null, 0, 0.15, 0.3, 0.5] : [null, 0]).forEach(j => (j === null ? [null] : mv > 0 ? [null, 0.22, 0.42] : [null, 0.3]).forEach(j2 => PLANS.push({ mv, j, j2 }))));
 // ab Land 7: springen und nach der Landung stehen bleiben (kleine Flöße, Bojen)
 [0, 0.15, 0.3].forEach(j => PLANS.push({ mv: 1, j, j2: null, stop: j + 0.75 })); PLANS.push({ mv: 1, j: 0, j2: 0.3, stop: 1.1 });
-const planInp = (pl, k) => { const t = k * DT, hit = x => x !== null && Math.abs(t - x) < DT / 2, go = !(pl.stop && t > pl.stop); return { r: pl.mv > 0 && go, l: pl.mv < 0 && go, jp: hit(pl.j) || (pl.j !== null && pl.j2 !== null && hit(pl.j + pl.j2)) }; };
+// unter Wasser: Laufrichtung, Schwimmzug alle per Sekunden (oder nie), erster Zug nach off Sekunden
+const SWIM_PLANS = [];
+[1, 0, -1].forEach(mv => [null, 0.2, 0.35, 0.55, 0.9].forEach(per => (per === null ? [0] : [0, 0.15]).forEach(off => SWIM_PLANS.push({ mv, per, off, j: null, j2: null }))));
+const planInp = (pl, k) => {
+  if (pl.per !== undefined) { const ks = Math.round(pl.off / DT), kp = Math.round((pl.per || 1) / DT); return { r: pl.mv > 0, l: pl.mv < 0, jp: pl.per !== null && k >= ks && (k - ks) % kp === 0 }; }
+  const t = k * DT, hit = x => x !== null && Math.abs(t - x) < DT / 2, go = !(pl.stop && t > pl.stop); return { r: pl.mv > 0 && go, l: pl.mv < 0 && go, jp: hit(pl.j) || (pl.j !== null && pl.j2 !== null && hit(pl.j + pl.j2)) };
+};
 function score(st, plan, H) {
   const s = cloneNear(st), x0 = s.p.x, b0 = s.boss ? s.boss.hp : 0, n = Math.round(H / DT);
   for (let k = 0; k < n; k++) {
@@ -798,7 +900,7 @@ function score(st, plan, H) {
     const dx = Math.abs(s.p.x - B.x);
     v += B.state === 'tired' ? -dx * 30 : -Math.abs(dx - 6) * 4;
   } else v += (s.p.x - x0) * 12;
-  if (plan.j !== null) v -= 3 + plan.j * 4; if (plan.j2 !== null) v -= 3; if (plan.mv === 0) v -= 1;
+  if (plan.j !== null) v -= 3 + plan.j * 4; if (plan.j2 !== null) v -= 3; if (plan.mv === 0) v -= 1; if (plan.per) v -= 1;
   return v;
 }
 FL.bot = st => {
@@ -806,7 +908,7 @@ FL.bot = st => {
   if (B.k >= 6) B.k = 0;
   if (B.k === 0) {
     let best = -Infinity, bp = PLANS[0];
-    for (const pl of PLANS) { const v = score(st, pl, 1.5); if (v > best) { best = v; bp = pl; } }
+    for (const pl of (st.L.swim ? SWIM_PLANS : PLANS)) { const v = score(st, pl, 1.5); if (v > best) { best = v; bp = pl; } }
     B.plan = bp;
   }
   return planInp(B.plan, B.k++);
@@ -910,8 +1012,8 @@ FL.WORLDS = [
   { n: 5, id: 'trockenwald', name: 'Trockener Wald', item: 'Wassertropfen', boss: 'Knorz', ready: true },
   { n: 6, id: 'wueste', name: 'Wüste', item: 'Kaktusfeigen', boss: 'Sabbel', ready: true },
   { n: 7, id: 'wasserland', name: 'Wasserland', item: 'Muscheln', boss: 'Tentakula', ready: true },
-  { n: 8, id: 'riff', name: 'Unter Wasser', item: 'Perlen', boss: 'Plustro' },
-  { n: 9, id: 'tiefsee', name: 'Tiefsee', item: 'Leuchtsterne', boss: 'Funzel' },
+  { n: 8, id: 'riff', name: 'Unter Wasser', item: 'Perlen', boss: 'Plustro', ready: true },
+  { n: 9, id: 'tiefsee', name: 'Tiefsee', item: 'Leuchtsterne', boss: 'Funzel', ready: true },
   { n: 10, id: 'eis-unterwasser', name: 'Eis unter Wasser', item: 'Eiskristalle', boss: 'Narvo' },
   { n: 11, id: 'eisschollen', name: 'Eisschollen', item: 'Polarbeeren', boss: 'Wuchtel' },
   { n: 12, id: 'festeis', name: 'Festeis', item: 'Schneesterne', boss: 'Graf Grau' }
@@ -1151,8 +1253,86 @@ FL.LEVELS = {
       names: { normal: 'Krabbe', fish: 'Springfisch', diver: 'Sturzmöwe', thrower: 'Spuckqualle', big: 'Kugelkrabbe' },
       text: { intro: 'Ab aufs Meer! Die Flöße schaukeln auf den Wellen. Manche treiben hin und her: warte, bis sie nah sind!', boss: 'Tentakula, die Riesenkrake! Spring über die Wellen und weich den Seesternen aus!', help: 'Tipp: Hebt Tentakula einen Arm, kommt gleich eine Welle. Spring drüber! Nach den Seesternen ist sie müde: dann spring auf ihren Kopf.', end: 'Tentakula ist wieder eine liebe Krake und winkt mit allen Armen!' }
     };
-  })()
+  })(),
+
+  /* ---------- Land 8: Unter Wasser (Riff) ----------
+     Neu: Schwimmen. Der Sprungknopf macht einen Schwimmzug nach oben, die Figur sinkt langsam. Keine Luftanzeige.
+     Die Figur trägt einen Taucherhelm (Glashelm mit Lampe, Flossen, Luftflasche). Oben ist die Wasseroberfläche.
+     Feste Felsen und Korallen: Türme vom Boden, Überhänge von oben, schwebende Felsen und Durchgänge zum Hindurchschwimmen.
+     Monster: Kugelfisch (bläst sich auf), Qualle (Schweber), Seeigel (immer ausweichen), Muräne (Auftaucher aus Felsen), Rochen (gleitet).
+     Endgegner: Plustro, der Riesen-Kugelfisch. */
+  8: seaLevel({
+    n: 8, id: 'riff', theme: 'riff', surf: 8.5,
+    obs: [['t', 16, 2.4, 2.2], ['o', 27, 3, 5.0], ['t', 38, 2.4, 3.4], ['f', 49, 3.2, 3.0, 3.8], ['g', 60, 2.6, 2.8, 5.6], ['t', 72, 3, 4.2], ['o', 83, 4, 4.6],
+      ['f', 94, 3, 2.6, 3.4], ['f', 99, 2.6, 5.0, 5.8], ['g', 110, 3, 3.4, 6.2], ['t', 121, 2.6, 2.8],
+      ['t', 148, 2.4, 3.8], ['o', 158, 3.4, 4.4], ['g', 169, 2.8, 2.2, 5.0], ['f', 180, 3.6, 3.2, 4.0], ['t', 191, 3, 5.0], ['o', 202, 3, 4.2], ['g', 213, 2.6, 3.6, 6.4],
+      ['f', 224, 3, 2.4, 3.2], ['f', 230, 3, 4.6, 5.4], ['t', 242, 2.6, 3.0], ['o', 250, 3, 5.0],
+      ['t', 274, 2.6, 4.4], ['g', 285, 3, 2.6, 5.4], ['f', 296, 3.4, 3.4, 4.2], ['o', 306, 3.6, 4.0], ['t', 317, 3, 5.2], ['g', 328, 2.8, 3.0, 5.8],
+      ['f', 339, 3, 2.8, 3.6], ['f', 345, 3, 5.0, 5.8], ['t', 356, 2.6, 3.6], ['o', 365, 3, 4.8]],
+    hearts: [[131, 4.0], [180, 4.8], [328, 4.4]],
+    mon: [['puffer', 21.5, 1.0, 3.0], ['hover', 33, 0, 1.0], ['urchin', 44, 0], ['ray', 55, 2, 4.6], ['popper', 72, 0, 4.2], ['puffer', 77.5, 1.0, 1.8], ['hover', 88.5, 0, 0.6],
+      ['urchin', 105, 0], ['ray', 116, 1.5, 4.2], ['puffer', 127, 1.5, 3.5], ['popper', 148, 0, 3.8], ['urchin', 154, 0], ['hover', 163.5, 0, 0.8], ['ray', 175, 1.5, 4.6],
+      ['puffer', 185.5, 1.0, 2.0], ['popper', 191, 0, 5.0], ['urchin', 197, 0], ['hover', 207.5, 0, 1.0], ['puffer', 219, 1.0, 4.0], ['ray', 236.5, 1.5, 1.4], ['urchin', 246, 0],
+      ['hover', 255, 0, 1.0], ['popper', 274, 0, 4.4], ['puffer', 279.5, 1.0, 1.5], ['urchin', 291, 0], ['ray', 301, 1.5, 4.6], ['hover', 311.5, 0, 0.8], ['popper', 317, 0, 5.2],
+      ['puffer', 322.5, 1.0, 3.0], ['urchin', 334, 0], ['ray', 350.5, 1.0, 1.0], ['hover', 361, 0, 0.6], ['puffer', 369.5, 0.8, 2.5]],
+    boss: { type: 'plustro', x: 388 },
+    names: { puffer: 'Kugelfisch', hover: 'Qualle', urchin: 'Seeigel', popper: 'Muräne', ray: 'Rochen' },
+    text: { intro: 'Ab unter Wasser! Mit dem Taucherhelm kannst du atmen. Drück den Sprungknopf zum Schwimmen!', boss: 'Plustro, der Riesen-Kugelfisch! Bläst er sich auf, schwimm weit weg!', help: 'Tipp: Wenn Plustro sich aufbläst, kommen Stacheln. Schwimm weit weg! Danach ist er klein und müde am Boden: dann lass dich auf ihn sinken.', end: 'Plustro ist wieder ein lieber Kugelfisch und macht Blubberblasen!' }
+  }),
+
+  /* ---------- Land 9: Tiefsee ----------
+     Dunkel: nur Leuchtfische, leuchtende Pflanzen und die Lampe am Taucherhelm geben Licht. Ein versunkenes Schiff.
+     Neu: Strömungen schieben die Figur (sichtbar durch Bläschen): in Tunneln dagegen an, oben in Strömungsbändern mit Schwung voraus.
+     Blasenschlote heben einen nach oben (vor den hohen Felswänden).
+     Monster: Anglerfischchen (Anstürmer), Laternenqualle (Schweber), Tiefsee-Assel (Brocken), Schlotkrabbe (Auftaucher am Schlot), Glimmer-Aal (Flitzer).
+     Endgegner: Funzel, der Riesen-Anglerfisch. */
+  9: seaLevel({
+    n: 9, id: 'tiefsee', theme: 'tief', surf: 9,
+    obs: [['t', 18, 2.6, 3.0], ['v', 27, 1.6, 7.5], ['t', 31, 3, 6.0], ['f', 42, 3.4, 3.0, 3.8], ['tun', 52, 62, 2.2, 5.4, -1.4], ['o', 72, 3, 4.6], ['band', 76, 100, 6.0, 2.6],
+      ['t', 84, 2.6, 4.0], ['f', 95, 3, 2.6, 3.4], ['v', 105, 1.6, 7.5], ['t', 109, 3, 6.2], ['g', 120, 2.8, 3.0, 5.8],
+      ['t', 147, 2.6, 3.4], ['tun', 156, 168, 2.6, 5.6, -1.5], ['v', 176, 1.6, 7.5], ['t', 180, 3, 6.0], ['ship', 196, 212], ['o', 222, 3, 4.4], ['f', 230, 3.2, 3.0, 3.8],
+      ['g', 241, 2.8, 2.6, 5.6], ['t', 251, 2.6, 3.4],
+      ['band', 268, 296, 5.8, 2.6], ['t', 274, 3, 4.6], ['t', 288, 3, 4.6], ['v', 302, 1.6, 7.5], ['t', 306, 3, 6.2], ['tun', 316, 328, 2.4, 5.4, -1.5], ['f', 336, 3, 3.0, 3.8],
+      ['v', 345, 1.6, 7.5], ['t', 349, 3, 6.0], ['g', 360, 2.8, 3.0, 5.8]],
+    hearts: [[130, 4.0], [204, 5.0], [336, 4.6]],
+    mon: [['big', 23.5, 1.2], ['popper', 27, 0], ['hover', 36.5, 0, 1.2], ['fast', 47, 1.8, 1.0], ['charger', 66.5, 0.5, 2.0], ['hover', 78, 0, 0.8], ['fast', 90, 2.0, 5.0],
+      ['big', 100, 1.5], ['popper', 105, 0], ['charger', 115, 0.3, 4.0], ['hover', 129, 0, 1.2], ['big', 151.5, 1.0], ['fast', 162, 3.0, 2.6], ['popper', 176, 0],
+      ['charger', 188, 1.0, 2.5], ['big', 198, 0.8, 2.6], ['hover', 210, 0, 3.4], ['fast', 218, 1.2, 1.0], ['hover', 235.5, 0, 0.6], ['charger', 246, 0.3, 4.0], ['big', 256.5, 1.0],
+      ['fast', 281, 3.0, 1.0], ['hover', 296, 0, 2.0], ['popper', 302, 0], ['charger', 312, 0.3, 2.0], ['big', 332, 1.0], ['hover', 340.5, 0, 0.8], ['popper', 345, 0],
+      ['fast', 355, 1.5, 1.0], ['charger', 367.5, 0.3, 2.0]],
+    boss: { type: 'funzel', x: 388 },
+    names: { charger: 'Anglerfischchen', hover: 'Laternenqualle', big: 'Tiefsee-Assel', popper: 'Schlotkrabbe', fast: 'Glimmer-Aal' },
+    text: { intro: 'Tief unten ist es dunkel! Deine Helmlampe leuchtet. Strömungen schieben dich, Blasenschlote heben dich hoch.', boss: 'Funzel, der Riesen-Anglerfisch! Geht das Licht aus und blinkt seine Laterne, schwimm schnell weg!', help: 'Tipp: Wenn das Licht ausgeht, merkt sich Funzel, wo du bist, und schnappt dorthin. Schwimm schnell nach oben oder unten weg! Danach sinkt er müde herab und sein Kopf leuchtet.', end: 'Funzel ist wieder lieb und leuchtet allen den Weg!' }
+  })
 };
+
+/* Unterwasser-Level aus einer kurzen Hindernisliste bauen (Felsen, Strömungen, Schlote, Perlen).
+   obs: ['t', x, Breite, Höhe] Turm vom Boden · ['o', x, Breite, Unterkante] Überhang von oben · ['f', x, Breite, unten, oben] schwebender Fels
+        ['g', x, Breite, unten, oben] Durchgang (Turm bis unten, Überhang ab oben) · ['tun', x0, x1, unten, oben, vx] Tunnel mit Gegenströmung
+        ['band', x0, x1, unten, vx] Strömungsband bis zur Oberfläche · ['v', x, Breite, Höhe] Blasenschlot · ['ship', x0, x1] versunkenes Schiff */
+function seaLevel(o) {
+  const S = o.surf, r2 = v => Math.round(v * 100) / 100, rocks = [], flow = [], vents = [], items = [], ship = [];
+  o.obs.forEach(b => {
+    const k = b[0];
+    if (k === 't') { const [, x, w, h] = b; rocks.push([x - w / 2, x + w / 2, 0, h]); items.push([r2(x - w / 2 - 0.9), r2(h * 0.6 + 0.4)], [x, r2(h + 0.9)], [r2(x + w / 2 + 0.9), r2(h * 0.6 + 0.4)]); }
+    else if (k === 'o') { const [, x, w, y0] = b; rocks.push([x - w / 2, x + w / 2, y0, S]); [-0.9, 0, 0.9].forEach(d => items.push([r2(x + d), r2(y0 - 1.0)])); }
+    else if (k === 'f') { const [, x, w, y0, y1] = b; rocks.push([x - w / 2, x + w / 2, y0, y1]); items.push([r2(x - 0.7), r2(y1 + 0.6)], [r2(x + 0.7), r2(y1 + 0.6)]); if (y0 - 0.9 > 0.5) items.push([x, r2(y0 - 0.9)]); }
+    else if (k === 'g') { const [, x, w, lo, hi] = b; rocks.push([x - w / 2, x + w / 2, 0, lo], [x - w / 2, x + w / 2, hi, S]); [-1, 0, 1].forEach(d => items.push([r2(x + d), r2((lo + hi) / 2 - 0.3)])); }
+    else if (k === 'tun') { const [, x0, x1, lo, hi, vx] = b; rocks.push([x0, x1, 0, lo], [x0, x1, hi, S]); flow.push([x0 - 0.5, x1 + 0.5, lo, hi, vx, 0]); for (let x = x0 + 1; x < x1; x += 2) items.push([x, r2((lo + hi) / 2 - 0.3)]); }
+    else if (k === 'band') { const [, x0, x1, y0, vx] = b; flow.push([x0, x1, y0, S + 1, vx, 0]); for (let x = x0 + 2; x < x1 - 1; x += 2.5) items.push([r2(x), r2((y0 + S) / 2 - 0.3)]); }
+    else if (k === 'v') { const [, x, w, h] = b; vents.push([x, w, h]); [2.2, 3.8, 5.4].forEach(y => items.push([x, y])); }
+    else if (k === 'ship') { const [, x0, x1] = b; rocks.push([x0, x1, 0, 2.6], [x0 + 4, x0 + 9, 2.6, 4.2], [x1 - 4, x1 - 3.6, 2.6, 6.6]); ship.push([x0, x1]); [x0 + 1, x0 + 2.5, x0 + 10, x0 + 11.5, x1 - 1.2].forEach(x => items.push([r2(x), 3.2])); items.push([x0 + 5.5, 4.8], [x0 + 7.5, 4.8]); }
+  });
+  const inRock = (x, y, m) => rocks.some(r => x > r[0] - m && x < r[1] + m && y > r[2] - m && y < r[3] + m);
+  const gates = [136, 262];
+  for (let x = 5; x < 370; x += 4.5) { const xi = r2(x); if (gates.some(g => Math.abs(xi - g) < 2) || inRock(xi, 0.6, 0.7) || items.some(i => Math.abs(i[0] - xi) < 0.8 && Math.abs(i[1] - 0.6) < 0.8)) continue; items.push([xi, 0.6]); }
+  [[10, S - 1.2], [64, S - 1.2], [140, S - 1.2], [236, S - 1.2], [300, S - 1.2]].forEach(([x, y]) => { if (!inRock(x, y, 0.7)) items.push([x, r2(y)], [x + 1, r2(y)]); }); // Extra-Perlen ganz oben
+  for (let x = 377; x < 390; x += 3) items.push([x, 0.6]);
+  return {
+    n: o.n, id: o.id, theme: o.theme, len: 404, end: 397, swim: true, surf: S, trees: [], clouds: [], items: items.filter(([x, y]) => !inRock(x, y, 0.35)), rocks, flow, vents, ship,
+    hearts: o.hearts, mon: o.mon, gates, arena: [374, 392], boss: o.boss, names: o.names, text: o.text
+  };
+}
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script type="module">import * as T from "./vendor/three-0.187.0/three.module.js"; window.THREE = T; window.dispatchEvent(new Event("three-ready"));</script>
@@ -1477,6 +1657,9 @@ const WEAR = {
     beret: H => { const g = grp(at(ell(0.15, 0.045, 0.15, 0xe0483e), -0.02, 0.02, 0)); g.add(at(cyl(0.012, 0.012, 0.05, 0xe0483e, { line: false }), -0.02, 0.07, 0)); g.rotation.z = 0.2; return g; },
     wizard: H => { const g = grp(at(cyl(0.18, 0.18, 0.02, 0x5b4bd6), 0, 0, 0)); const c = at(cone(0.11, 0.34, 0x6a5af9), 0, 0.17, 0); c.rotation.z = 0.15; g.add(c); g.add(at(ball(0.025, 0xffe66d, { e: 0xffe66d, ei: 0.5 }), 0.03, 0.22, 0.08)); g.add(at(ball(0.02, 0xffe66d, { e: 0xffe66d, ei: 0.5 }), -0.03, 0.12, 0.09)); return g; },
     crown: H => { const g = grp(at(cyl(0.11, 0.1, 0.07, 0xffcf2e, { e: 0x664400, ei: 0.3 }), 0, 0.03, 0)); for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; g.add(at(cone(0.025, 0.07, 0xffcf2e, { seg: 4 }), Math.cos(a) * 0.09, 0.1, Math.sin(a) * 0.09)); } g.add(at(ball(0.025, 0xff5a8a, { line: false }), 0.1, 0.03, 0)); return g; },
+    // Weihnachtsmütze (Schlittenflug der Klarinette): rote Zipfelmütze mit weißem Rand, Spitze nach hinten gekippt, Bommel
+    santa: H => { const g = grp(); const r = at(tor(0.135, 0.04, 0xffffff), 0, 0, 0); r.rotation.x = Math.PI / 2; g.add(r);
+      const c = at(cone(0.14, 0.32, 0xe0483e), -0.04, 0.15, 0); c.rotation.z = 0.5; g.add(c); g.add(at(ball(0.05, 0xffffff), -0.17, 0.27, 0)); return g; },
     helmet: H => { const g = grp(); const h = at(mesh(new T.SphereGeometry(0.17, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0xe0483e), 0, -0.06, 0); g.add(h); g.add(at(box(0.03, 0.02, 0.3, 0xffffff, { line: false }), 0, 0.105, 0)); return g; }
   },
   eyes: {
@@ -1601,6 +1784,7 @@ const F3 = window.FL3D = {};
 let T = null;
 const rnd = seed => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 const lamC = {}; const LM = (c, o) => { const k = c + '|' + (o ? JSON.stringify(o) : ''); return lamC[k] || (lamC[k] = new T.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, o || {}))); };
+const SW_U = { value: 0 }; // Zeit für schwingenden Seetang
 const SPH = {}; const sph = n => SPH[n] || (SPH[n] = new T.SphereGeometry(1, n, Math.max(6, n * 0.66 | 0)));
 // Toon-Teil mit Umriss (wie die Figuren)
 function tm(g, col, o) { o = o || {}; const m = new T.Mesh(g, typeof col === 'object' ? col : K.mat(col, o)); m.castShadow = o.cast !== false; if (o.line !== false) { const l = new T.Mesh(g, K.M.line); l.castShadow = false; m.add(l); } return m; }
@@ -1924,6 +2108,10 @@ function monster(type, d, skin) {
     desertMon(g, body, type, r, R);
   } else if (skin === 'meer') {
     seaMon(g, body, type, r, R);
+  } else if (skin === 'riff') {
+    riffMon(g, body, type, r, R);
+  } else if (skin === 'tief') {
+    tiefMon(g, body, type, r, R);
   } else {
     body.add(ball(r, col, { seg: 16 }));
     // Fell: nur hinten, seitlich und oben (das Gesicht vorne bleibt frei)
@@ -1979,7 +2167,9 @@ function poseMon(g, m, t) {
   g.body.scale.set(1 + walk * 0.03, 1 - walk * 0.04, 1);
   g.body.rotation.z = Math.sin(t * 5 + m.id) * 0.05;
   if (g.skin === 'sturm') g.body.position.y = g.r0 + Math.sin(t * 3 + m.id) * 0.07;
-  if (g.wings) g.wings.forEach(w => { w.rotation.z = w.side * Math.sin(t * 18) * 0.6; });
+  if (g.wings) g.wings.forEach(w => { w.rotation.z = w.side * Math.sin(t * (g.slow ? 3 : 18)) * (g.slow ? 0.35 : 0.6); });
+  if (g.puff) { g.body.position.y = m.h / 2; g.puff.scale.setScalar(m.h / FL.MON.puffer.h); if (g.fins) g.fins.forEach((f, i) => { f.rotation.y = Math.sin(t * 9 + i * 3) * 0.5; }); }
+  if (g.segs) g.segs.forEach((s, i) => { s.position.y = Math.sin(t * 9 - i * 0.9 + m.id) * 0.07; s.position.z = Math.cos(t * 9 - i * 0.9) * 0.04; });
   if (g.spikes) { const k = m.spk ? 1 : g.spkU ? 0.01 : 0.2, y = g.spikes.scale.y + (k - g.spikes.scale.y) * 0.3; if (g.spkU) { g.spikes.scale.setScalar(y); g.spikes.visible = y > 0.05; g.spikes.rotation.z = Math.sin(t * 30) * 0.08; } else g.spikes.scale.set(1, y, 1); g.warnG.material.opacity = m.warn ? 0.5 + Math.sin(t * 20) * 0.4 : m.spk ? 0.35 : 0; }
   if (g.cheeks) {
     // Pustewolke: Backen blasen sich auf (holt Luft), dann runder Mund und Windstriche in Pusterichtung
@@ -1999,6 +2189,8 @@ function poseMon(g, m, t) {
   if (g.cap && m.type === 'jumper') g.cap.scale.y = 1 + Math.max(0, (m.vy || 0) / 9) * 0.25 - (m.jy < 0.05 ? 0.2 : 0);
   g.rotation.y = (m.vx || 0) > 0 ? 0.3 : (m.vx || 0) < 0 ? -0.3 : 0;
   if (g.cheeks && m.ph !== 'rest') g.rotation.y = m.dir * 0.45;
+  if (g.flipX) { if (m.vx) g.fdir = m.vx > 0 ? 1 : -1; g.body.scale.x *= g.fdir || -1; g.rotation.y = 0; }
+  if (g.my0) g.mouth.scale.y = g.my0 * (m.state === 'charge' ? 1.8 : 1);
   if (g.gull) {
     // Sturzmöwe: gleitet mit langsamem Flügelschlag; vor dem Sturz zappelt sie und kreischt (Schnabel auf), im Sturz kippt sie nach vorn
     const fl = m.ph === 'fly' ? Math.sin(t * 6 + m.id) * 0.45 : m.ph === 'aim' ? Math.sin(t * 30) * 0.7 : -0.9;
@@ -2028,6 +2220,8 @@ function bossModel(type, withBody) {
   if (type === 'knorz') return knorzModel();
   if (type === 'sabbel') return sabbelModel(withBody);
   if (type === 'tenta') return tentaModel();
+  if (type === 'plustro') return plustroModel();
+  if (type === 'funzel') return funzelModel(withBody === 'light');
   const g = monster('big', { h: 1.9, col: 0xff7ac8 }); return bossDeco(g, 1.9, 1.0, 1);
 }
 // Knorz, der alte Knorrbaum: Stamm mit Gesicht, Wurzeln, kahle Äste mit trockenem Laub (entzaubert wird es grün)
@@ -2097,6 +2291,240 @@ function shell() {
   for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.32, r = new T.Mesh(SH.r, SH.mr); r.position.set(Math.sin(a) * 0.08, Math.cos(a) * 0.08 - 0.1, 0.05); r.rotation.z = -a; g.add(r); }
   const b = new T.Mesh(SH.b, SH.m); b.position.y = -0.13; g.add(b);
   return g;
+}
+/* ---------- Unter Wasser (Land 8 Riff, Land 9 Tiefsee) ---------- */
+// Perle (Riff) und Leuchtstern (Tiefsee, leuchtet von selbst), geteilte Geometrie
+let PRL = null;
+function pearl() {
+  if (!PRL) PRL = { b: new T.SphereGeometry(0.15, 14, 10), m: K.mat(0xfff6ee, { e: 0x8090b0, ei: 0.4 }), h: new T.SphereGeometry(0.04, 6, 4), mh: new T.MeshBasicMaterial({ color: 0xffffff }) };
+  const g = new T.Group(); g.add(new T.Mesh(PRL.b, PRL.m));
+  [-1, 1].forEach(s => { const h = new T.Mesh(PRL.h, PRL.mh); h.position.set(-0.05, 0.06, s * 0.11); g.add(h); });
+  return g;
+}
+let GST = null;
+function glowStar() {
+  if (!GST) {
+    const s = new T.Shape(); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 + Math.PI / 2, r = k % 2 ? 0.08 : 0.2; if (k) s.lineTo(Math.cos(a) * r, Math.sin(a) * r); else s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } s.closePath();
+    GST = { g: new T.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 1 }).translate(0, 0, -0.025), m: new T.MeshBasicMaterial({ color: 0x8ff2ff }), c: new T.SphereGeometry(0.065, 8, 6), mc: new T.MeshBasicMaterial({ color: 0xffffff }) };
+  }
+  const g = new T.Group(); g.add(new T.Mesh(GST.g, GST.m)); g.add(new T.Mesh(GST.c, GST.mc)); return g;
+}
+// Stacheln rundherum (Kugelfisch, Seeigel, Plustro); skip: Gesicht vorne frei lassen
+function spikeBall(R, n, len, col, skip) {
+  const sp = new T.Group(), geo = new T.ConeGeometry(R * 0.09, len, 4); geo.translate(0, len / 2, 0);
+  for (let i = 0; i < n; i++) {
+    const y = 1 - 2 * (i + 0.5) / n, rr = Math.sqrt(1 - y * y), a = i * 2.39996, x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+    if (skip && z > 0.55 && Math.abs(y) < 0.55 && Math.abs(x) < 0.6) continue;
+    const k = new T.Mesh(geo, K.mat(col)); k.position.set(x * R * 0.92, y * R * 0.92, z * R * 0.92); k.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(x, y, z)); sp.add(k);
+  }
+  return sp;
+}
+// Riff-Monster: Kugelfisch, Qualle, Seeigel, Muräne, Rochen
+function riffMon(g, body, type, r, R) {
+  body.position.y = r;
+  if (type === 'puffer') {
+    const p = new T.Group(); body.add(p); g.puff = p;
+    p.add(ball(r, 0xffd23f, { seg: 16 })); p.add(at(ell(r * 0.72, r * 0.45, r * 0.55, 0xfff4c8, { line: false }), 0, -r * 0.48, r * 0.3));
+    for (let i = 0; i < 6; i++) { const a = i * 1.1 + 2.2, el = 0.3 + (i % 3) * 0.3; p.add(at(ball(r * 0.1, 0xd8962a, { line: false, seg: 6 }), Math.cos(a) * Math.cos(el) * r * 0.95, Math.sin(el) * r * 0.95, Math.sin(a) * Math.cos(el) * r * 0.95 - r * 0.15)); }
+    addFace(g, p, r * 0.98, 0.04 * r);
+    [-1, 1].forEach(s => { const f = tm(new T.ConeGeometry(r * 0.28, r * 0.42, 5), 0xffa82e); f.scale.z = 0.35; f.position.set(s * r * 1.0, -r * 0.05, 0); f.rotation.z = -s * Math.PI / 2; p.add(f); g.fins = (g.fins || []).concat(f); });
+    const tl = tm(new T.ConeGeometry(r * 0.4, r * 0.5, 5), 0xffa82e); tl.scale.x = 0.35; tl.position.set(0, 0, -r * 1.1); tl.rotation.x = -Math.PI / 2; p.add(tl);
+    g.spikes = spikeBall(r, 26, r * 0.45, 0xfff0c0, true); g.spkU = true; p.add(g.spikes);
+    g.warnG = glowSprite('rgba(255,150,60,1)', r * 3.2, 0); g.warnG.position.y = r; g.add(g.warnG);
+    return;
+  }
+  if (type === 'hover') {
+    // Qualle: durchsichtige lila Glocke mit Gesicht, wackelnde Fäden
+    if (!CAPG) CAPG = new T.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    const bell = tm(CAPG, K.mat(0xd8a8ff, { e: 0x7a40c0, ei: 0.35, t: 0.82 })); bell.scale.set(r * 1.05, r * 1.15, r * 1.05); body.add(bell);
+    body.add(at(tm(new T.CylinderGeometry(r * 1.06, r * 0.95, r * 0.12, 16), K.mat(0xc890f0, { t: 0.85 }), { line: false }), 0, 0, 0));
+    addFace(g, body, r * 1.0, r * 0.45);
+    g.tents = []; for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, t = tm(new T.CylinderGeometry(r * 0.05, r * 0.015, r * 1.4, 4), K.mat(0xf0d0ff, { t: 0.8 }), { line: false }); t.geometry.translate(0, -r * 0.7, 0); t.position.set(Math.cos(a) * r * 0.6, -r * 0.05, Math.sin(a) * r * 0.6); t.ph = i; body.add(t); g.tents.push(t); }
+    body.position.y = r * 1.1; return;
+  }
+  if (type === 'urchin') {
+    // Seeigel: dunkelviolett, lange Stacheln, kleine Augen schauen heraus
+    body.add(ball(r * 0.85, 0x4a2a6a, { seg: 14 })); addFace(g, body, r * 0.85, -r * 0.05); g.mouth.visible = false;
+    body.add(spikeBall(r * 0.85, 30, r * 0.75, 0x8a5ab8, true));
+    g.warnG = glowSprite('rgba(200,120,255,1)', r * 3, 0.18); g.warnG.position.y = r; g.add(g.warnG);
+    body.position.y = r * 0.8; return;
+  }
+  if (type === 'popper') {
+    // Muräne: lang und grün mit Punkten, schaut aus einem Loch im Fels
+    const col = 0x6aa83a; body.add(at(tm(new T.CylinderGeometry(r * 0.42, r * 0.5, r * 1.8, 10), col), 0, -r * 0.6, 0));
+    body.add(at(ell(r * 0.55, r * 0.6, r * 0.62, col, { seg: 14 }), 0, r * 0.35, 0)); addFace(g, body, r * 0.6, r * 0.35);
+    for (let i = 0; i < 6; i++) body.add(at(ball(r * 0.07, 0xe8f080, { line: false, seg: 5 }), Math.cos(i * 2.3) * r * 0.46, -r * 0.9 + i * r * 0.3, Math.abs(Math.sin(i * 2.3)) * r * 0.3 + r * 0.25));
+    const fin = tm(new T.ConeGeometry(r * 0.2, r * 1.0, 3), 0x8ac85a); fin.scale.z = 0.25; fin.position.set(0, r * 0.2, -r * 0.5); body.add(fin);
+    const hole = new T.Group(); hole.add(at(new T.Mesh(new T.CylinderGeometry(r * 0.75, r * 0.75, 0.04, 16), new T.MeshBasicMaterial({ color: 0x14100c })), 0, 0.02, 0));
+    const rim = new T.Mesh(new T.TorusGeometry(r * 0.75, r * 0.12, 5, 16), LM(0x8a6a5a)); rim.rotation.x = Math.PI / 2; rim.position.y = 0.04; hole.add(rim); g.mound = hole; g.add(hole);
+    return;
+  }
+  // Rochen: flach, blau mit hellem Bauch, Flügelspitzen schlagen langsam, langer Schwanz
+  const b = ball(r, 0x4a7ad6, { seg: 14 }); b.scale.set(r * 1.5, r * 0.42, r * 1.1); body.add(b);
+  body.add(at(ell(r * 1.1, r * 0.18, r * 0.8, 0xe8f0ff, { line: false }), 0, -r * 0.2, 0.05));
+  addFace(g, body, r * 0.5, r * 0.15); g.eyes.forEach(e => { e.position.z += r * 0.5; }); g.hi.forEach(e => { e.position.z += r * 0.5; }); g.mouth.position.z += r * 0.55; g.mouth.position.y -= r * 0.05;
+  g.wings = [-1, 1].map(s => { const w = at(ell(r * 0.9, r * 0.1, r * 0.7, 0x3a6ac6), s * r * 1.3, 0, 0); body.add(w); w.side = s; return w; }); g.slow = true;
+  const tl = tm(new T.CylinderGeometry(r * 0.05, r * 0.02, r * 2.2, 4), 0x2a4a96, { line: false }); tl.rotation.x = Math.PI / 2; tl.position.set(0, 0, -r * 1.9); body.add(tl);
+}
+// Tiefsee-Monster: Anglerfischchen, Laternenqualle, Tiefsee-Assel, Schlotkrabbe, Glimmer-Aal
+function tiefMon(g, body, type, r, R) {
+  body.position.y = r;
+  if (type === 'charger') {
+    // Anglerfischchen: dunkel, großes Maul mit Zähnen, Laterne an einer Angel
+    body.add(ell(r * 1.05, r * 0.95, r * 0.9, 0x3e4e74, { seg: 16 })); addFace(g, body, r * 0.92, r * 0.25);
+    g.mouth.scale.x *= 1.6; g.mouth.scale.y *= 1.4; g.my0 = g.mouth.scale.y; g.mouth.position.y -= r * 0.12;
+    for (let i = 0; i < 5; i++) { const t = at(tm(new T.ConeGeometry(r * 0.06, r * 0.18, 4), 0xffffff, { line: false }), (i - 2) * r * 0.13, -r * 0.2, r * 0.82); t.rotation.x = Math.PI; body.add(t); }
+    const st = tm(new T.CylinderGeometry(r * 0.03, r * 0.04, r * 0.9, 4), 0x2e3a5a, { line: false }); st.position.set(0, r * 1.15, r * 0.2); st.rotation.x = 0.6; body.add(st);
+    const bulb = at(new T.Mesh(sph(8), new T.MeshBasicMaterial({ color: 0xf6ff9a })), 0, r * 1.5, r * 0.55); bulb.scale.setScalar(r * 0.16); body.add(bulb);
+    g.glowS = glowSprite('rgba(230,255,140,1)', r * 2.4, 0.7); g.glowS.position.set(0, r * 2.5, r * 0.55); g.add(g.glowS);
+    [-1, 1].forEach(s => { const f = tm(new T.ConeGeometry(r * 0.25, r * 0.4, 4), 0x2e3a5a); f.scale.z = 0.3; f.position.set(s * r * 1.05, -r * 0.1, 0); f.rotation.z = -s * 1.8; body.add(f); });
+    return;
+  }
+  if (type === 'hover') {
+    // Laternenqualle: leuchtende Glocke (türkis), leuchtende Fäden
+    if (!CAPG) CAPG = new T.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    const bell = tm(CAPG, K.mat(0x7ff8ff, { e: 0x30c0d0, ei: 0.9, t: 0.85 })); bell.scale.set(r * 1.05, r * 1.15, r * 1.05); body.add(bell);
+    addFace(g, body, r * 1.0, r * 0.45);
+    g.tents = []; for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, t = new T.Mesh(new T.CylinderGeometry(r * 0.04, r * 0.015, r * 1.5, 4), new T.MeshBasicMaterial({ color: i % 2 ? 0x8ff6ff : 0xff9af0 })); t.geometry.translate(0, -r * 0.75, 0); t.position.set(Math.cos(a) * r * 0.6, -r * 0.05, Math.sin(a) * r * 0.6); t.ph = i; body.add(t); g.tents.push(t); }
+    g.glowS = glowSprite('rgba(120,240,255,1)', r * 4, 0.6); g.glowS.position.y = r * 1.2; g.add(g.glowS);
+    body.position.y = r * 1.1; return;
+  }
+  if (type === 'big') {
+    // Tiefsee-Assel: lang, grau-lila, mit Panzerringen, Fühlern und vielen Beinchen
+    const b = ball(r, 0x8a84a8, { seg: 16 }); b.scale.set(r * 1.2, r * 0.8, r * 0.9); body.add(b); body.position.y = r * 0.8;
+    for (let i = 0; i < 5; i++) { const s = at(ell(r * 0.14, r * 0.84, r * 0.94, i % 2 ? 0x9a94b8 : 0x7a7498), (i - 2) * r * 0.42, 0.01, 0); body.add(s); }
+    addFace(g, body, r * 0.82, r * 0.05);
+    [-1, 1].forEach(s => { const a = tm(new T.CylinderGeometry(r * 0.025, r * 0.03, r * 0.9, 4), 0x6a6488, { line: false }); a.position.set(s * r * 0.3, r * 0.95, r * 0.5); a.rotation.set(0.7, 0, -s * 0.5); body.add(a); });
+    g.feet = []; for (let i = 0; i < 8; i++) { const s = i % 2 ? 1 : -1, f = at(ell(r * 0.06, r * 0.18, r * 0.06, 0x6a6488, { line: false }), (Math.floor(i / 2) - 1.5) * r * 0.5, r * 0.12, s * r * 0.55); g.add(f); g.feet.push(f); }
+    return;
+  }
+  if (type === 'popper') {
+    // Schlotkrabbe: rot-orange, sitzt im Schlot (glühender Ring), Scheren
+    const col = 0xe0583a, b = ball(r, col, { seg: 14 }); b.scale.set(r * 1.2, r * 0.75, r * 0.85); body.add(b); addFace(g, body, r * 0.78, -r * 0.05);
+    [-1, 1].forEach(s => { const c = new T.Group(); c.add(ball(r * 0.3, col, { seg: 10 })); [-1, 1].forEach(k => { const p = tm(new T.ConeGeometry(r * 0.12, r * 0.4, 6), col); p.position.set(0, r * 0.27, k * r * 0.09); p.rotation.x = k * 0.35; c.add(p); }); c.position.set(s * r * 1.25, r * 0.35, r * 0.25); c.rotation.z = -s * 0.4; body.add(c); g.claws = (g.claws || []).concat(c); });
+    const hole = new T.Group(); const ring = new T.Mesh(new T.TorusGeometry(r * 0.8, r * 0.18, 5, 16), LM(0x3a3036)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.05; hole.add(ring);
+    hole.add(at(new T.Mesh(new T.CylinderGeometry(r * 0.8, r * 0.8, 0.03, 16), new T.MeshBasicMaterial({ color: 0xff7a2a })), 0, 0.03, 0)); g.mound = hole; g.add(hole);
+    return;
+  }
+  // Glimmer-Aal: lang, dunkel, mit leuchtenden Punkten; schlängelt in Laufrichtung
+  const segs = []; body.position.y = r * 0.6;
+  for (let i = 0; i < 7; i++) { const rr = r * (0.5 - i * 0.05), s = ball(rr, 0x2a3450, { seg: 10 }); s.position.x = -i * r * 0.55; s.y0 = 0; body.add(s); segs.push(s); const dot = new T.Mesh(sph(6), new T.MeshBasicMaterial({ color: i % 2 ? 0x7ff8ff : 0xb8ff7a })); dot.scale.setScalar(rr * 0.25); dot.position.set(0, rr * 0.3, rr * 0.9); s.add(dot); }
+  addFace(g, segs[0], r * 0.5, 0); g.eyes.forEach(e => { e.position.x += r * 0.12; }); g.hi.forEach(e => { e.position.x += r * 0.12; });
+  const fin = tm(new T.ConeGeometry(r * 0.25, r * 0.5, 3), 0x3a4a70); fin.scale.z = 0.25; fin.rotation.z = Math.PI / 2; fin.position.x = -r * 3.9; body.add(fin);
+  body.position.x = r * 1.5; g.segs = segs; g.flipX = true;
+}
+// Plustro, der Riesen-Kugelfisch: Körper von unten aufgebaut (body skaliert mit der Größe), Stacheln fahren beim Aufblasen aus
+function plustroModel() {
+  const d = FL.BOSS.plustro, R0 = d.h / 2, g = new T.Group(), body = new T.Group(); g.add(body); g.body = body; g.skin = 'riff'; g.feet = [];
+  const c = new T.Group(); c.position.y = R0; body.add(c); g.core = c;
+  c.add(ball(R0, 0xffc83a, { seg: 20 })); c.add(at(ell(R0 * 0.75, R0 * 0.5, R0 * 0.6, 0xfff0c0, { line: false }), 0, -R0 * 0.45, R0 * 0.35));
+  for (let i = 0; i < 9; i++) { const a = i * 0.9 + 2.0, el = 0.2 + (i % 3) * 0.32; c.add(at(ball(R0 * 0.08, 0xd08a20, { line: false, seg: 6 }), Math.cos(a) * Math.cos(el) * R0 * 0.97, Math.sin(el) * R0 * 0.97, Math.sin(a) * Math.cos(el) * R0 * 0.97 - R0 * 0.1)); }
+  addFace(g, c, R0 * 0.97, R0 * 0.06);
+  [-1, 1].forEach(s => { const f = tm(new T.ConeGeometry(R0 * 0.28, R0 * 0.45, 5), 0xffa020); f.scale.z = 0.35; f.position.set(s * R0 * 1.02, -R0 * 0.05, 0); f.rotation.z = -s * Math.PI / 2; c.add(f); });
+  const tl = tm(new T.ConeGeometry(R0 * 0.4, R0 * 0.5, 5), 0xffa020); tl.scale.x = 0.35; tl.position.set(0, 0, -R0 * 1.12); tl.rotation.x = -Math.PI / 2; c.add(tl);
+  g.spikes = spikeBall(R0, 34, R0 * 0.5, 0xfff2c8, true); c.add(g.spikes);
+  g.warn = glowSprite('rgba(255,140,40,1)', d.h * 2.6, 0); g.warn.position.y = R0; g.add(g.warn);
+  g.r0 = 0;
+  return bossDeco(g, d.h, d.h + 0.02, 0.95);
+}
+// Funzel, der Riesen-Anglerfisch: großes Maul mit Zähnen (Unterkiefer klappt), Laterne an der Angel (leuchtet, in der Tiefsee mit Licht)
+function funzelModel(withLight) {
+  const g = new T.Group(), body = new T.Group(); g.add(body); g.body = body; g.skin = 'tief'; g.feet = [];
+  const col = 0x3a4668; body.add(at(ell(1.15, 0.78, 0.85, col, { seg: 18 }), 0, 0.8, 0)); body.add(at(ell(0.9, 0.4, 0.7, 0x5a6a8e, { line: false }), 0.1, 0.42, 0.25));
+  addFace(g, body, 0.8, 1.0); g.eyes.forEach(e => { e.scale.multiplyScalar(0.8); });
+  const jaw = new T.Group(); jaw.position.set(-0.3, 0.55, 0); body.add(jaw); g.jaw = jaw;
+  jaw.add(at(ell(0.95, 0.22, 0.72, 0x2e3858, { seg: 14 }), 0.4, -0.05, 0.1));
+  for (let i = 0; i < 7; i++) { const t = tm(new T.ConeGeometry(0.06, 0.2, 4), 0xffffff, { line: false }); t.position.set(-0.05 + i * 0.16, 0.12, 0.62 - Math.abs(i - 3) * 0.04); jaw.add(t); }
+  for (let i = 0; i < 6; i++) { const t = tm(new T.ConeGeometry(0.06, 0.2, 4), 0xffffff, { line: false }); t.position.set(-0.0 + i * 0.16, 0.5, 0.7 - Math.abs(i - 2.5) * 0.04); t.rotation.x = Math.PI; body.add(t); }
+  const tl = tm(new T.ConeGeometry(0.55, 0.7, 4), 0x2e3858); tl.scale.z = 0.3; tl.rotation.z = Math.PI / 2; tl.position.set(-1.35, 0.85, 0); body.add(tl);
+  for (let i = 0; i < 4; i++) { const s = tm(new T.ConeGeometry(0.07, 0.35, 4), 0x2e3858); s.position.set(-0.6 + i * 0.25, 1.55 - Math.abs(i - 1.5) * 0.05, -0.1); body.add(s); }
+  // Angel mit Laterne (zur Figur hin, vorne oben)
+  let p0 = new T.Vector3(0.45, 1.5, 0.1); [[0.75, 2.05], [1.15, 2.25], [1.4, 2.05]].forEach(([x, y]) => { const p1 = new T.Vector3(x, y, 0.15), l = p0.distanceTo(p1), s = new T.Mesh(new T.CylinderGeometry(0.035, 0.045, l, 5), K.mat(0x2e3858)); s.position.copy(p0).lerp(p1, 0.5); s.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), p1.clone().sub(p0).normalize()); body.add(s); p0 = p1; });
+  const bulb = at(new T.Mesh(sph(10), new T.MeshBasicMaterial({ color: 0xfff6a0 })), 1.42, 1.88, 0.15); bulb.scale.setScalar(0.17); body.add(bulb); g.bulb = bulb;
+  g.lamp = glowSprite('rgba(255,240,140,1)', 1.8, 0.85); g.lamp.position.copy(bulb.position); body.add(g.lamp);
+  if (withLight) { g.lampL = new T.PointLight(0xfff0a0, 6, 9, 1.4); g.lampL.position.copy(bulb.position); body.add(g.lampL); }
+  g.r0 = 0;
+  return bossDeco(g, 1.6, 1.6, 1.05);
+}
+// Fels unter Wasser: Block genau in der Größe der Kollision, Klumpen vorne (innerhalb der Kanten), helle Oberkante zum Draufstellen
+let DOD = null;
+function seaRock(r, R, cols, top) {
+  if (!DOD) DOD = new T.DodecahedronGeometry(1, 0);
+  const [x0, x1, y0] = r, y1 = Math.min(r[3], top + 0.8), w = x1 - x0, h = y1 - y0, g = new T.Group(), cx = (x0 + x1) / 2;
+  g.add(at(new T.Mesh(new T.BoxGeometry(w, h, 2.4), LM(cols[0])), cx, y0 + h / 2, -0.1));
+  const n = Math.max(2, Math.round(w * Math.min(h, 5) / 1.1));
+  for (let i = 0; i < n; i++) { const rr = Math.min(0.2 + R() * 0.3, w / 2 - 0.02, h / 2 - 0.02), s = new T.Mesh(DOD, LM(R() < 0.5 ? cols[1] : cols[2])); s.scale.set(rr, rr * (0.7 + R() * 0.3), rr * 0.6); s.position.set(x0 + rr + R() * (w - 2 * rr), y0 + rr + R() * Math.max(0, Math.min(h, 5.5) - 2 * rr) + (y0 > 0 && r[3] >= top ? Math.max(0, h - 5.5) : 0), 1.1); s.rotation.set(R() * 3, R() * 3, R() * 3); g.add(s); }
+  if (r[3] < top) g.add(at(new T.Mesh(new T.BoxGeometry(w + 0.04, 0.09, 2.44), LM(cols[3])), cx, y1 - 0.045, -0.1));
+  if (y0 > 0) g.add(at(new T.Mesh(new T.BoxGeometry(w + 0.02, 0.06, 2.42), LM(cols[4] || cols[0])), cx, y0 + 0.03, -0.1));
+  return g;
+}
+// Korallen (Riff): Ast-, Hirn-, Fächerkoralle, Röhrenschwamm, Seeanemone
+const CORAL = [0xff7aa0, 0xff9a4a, 0xb88aff, 0xffd84a, 0x5ad8c8, 0xff5a6a];
+function coral(R, s) {
+  const g = new T.Group(), c = CORAL[Math.floor(R() * CORAL.length)], k = Math.floor(R() * 5);
+  if (k === 0) { const tr = new T.Mesh(new T.CylinderGeometry(0.06, 0.09, 0.6, 5), LM(c)); tr.position.y = 0.3; g.add(tr); for (let i = 0; i < 4; i++) { const b = new T.Mesh(new T.CylinderGeometry(0.04, 0.06, 0.45, 5), LM(c)), a = i * 1.6 + R(); b.position.set(Math.cos(a) * 0.12, 0.5 + i * 0.06, Math.sin(a) * 0.12); b.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7); g.add(b); const t = new T.Mesh(sph(6), LM(c)); t.scale.setScalar(0.06); t.position.set(Math.cos(a) * 0.28, 0.72 + i * 0.06, Math.sin(a) * 0.28); g.add(t); } }
+  else if (k === 1) { const b = new T.Mesh(sph(10), LM(c)); b.scale.set(0.4, 0.28, 0.35); b.position.y = 0.12; g.add(b); for (let i = 0; i < 3; i++) { const t = new T.Mesh(new T.TorusGeometry(0.25 - i * 0.07, 0.02, 4, 12), LM(c - 0x101010)); t.rotation.x = Math.PI / 2; t.position.y = 0.33 - i * 0.02; g.add(t); } }
+  else if (k === 2) { const f = new T.Mesh(new T.CircleGeometry(0.55, 10, 0, Math.PI), LM(c, { side: T.DoubleSide })); f.position.y = 0.05; f.rotation.y = R() * 0.6 - 0.3; g.add(f); const st = new T.Mesh(new T.CylinderGeometry(0.03, 0.04, 0.2, 4), LM(c)); st.position.y = 0.05; g.add(st); }
+  else if (k === 3) { for (let i = 0; i < 3; i++) { const h = 0.4 + R() * 0.5, t = new T.Mesh(new T.CylinderGeometry(0.1, 0.08, h, 7, 1, true), LM(c, { side: T.DoubleSide })); t.position.set((i - 1) * 0.16, h / 2, (R() - 0.5) * 0.15); g.add(t); } }
+  else { const b = new T.Mesh(sph(8), LM(c)); b.scale.set(0.18, 0.12, 0.18); b.position.y = 0.1; g.add(b); for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, t = new T.Mesh(new T.ConeGeometry(0.025, 0.28, 4), LM(c)); t.position.set(Math.cos(a) * 0.12, 0.28, Math.sin(a) * 0.12); t.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); g.add(t); } }
+  g.scale.setScalar(s || 1); g.rotation.y = R() * 6; return g;
+}
+// Seetang (schwingt im Shader) aus schmalen Stücken
+function kelp(R, h, col) {
+  const g = new T.Group(); let x = 0, y = 0; const n = Math.max(2, Math.round(h / 0.5)), m = LM(col);
+  for (let i = 0; i < n; i++) { const l = h / n, b = new T.Mesh(new T.BoxGeometry(0.12 - i * 0.004, l, 0.03), m); b.position.set(x, y + l / 2, 0); b.rotation.z = Math.sin(i * 0.9 + R() * 2) * 0.12; g.add(b); if (i % 2) { const lf = new T.Mesh(sph(5), m); lf.scale.set(0.16, 0.06, 0.03); lf.position.set(x + 0.1 * (i % 4 ? 1 : -1), y + l / 2, 0); g.add(lf); } x += Math.sin(i * 0.7) * 0.05; y += l; }
+  return g;
+}
+// versunkenes Schiff: Rumpf, Kajüte und Mast genau wie die Felsen in levels.js (seaLevel 'ship'), Rest liegt dahinter
+function wreck(x0, x1, R) {
+  const g = new T.Group(), w = x1 - x0, wood = [0x5a3e2a, 0x4a3222, 0x6a4a30], add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
+  add(new T.Mesh(new T.BoxGeometry(w, 2.6, 2.6), LM(wood[0])), x0 + w / 2, 1.3, -0.2);
+  for (let k = 0; k < 6; k++) add(new T.Mesh(new T.BoxGeometry(w + 0.02, 0.05, 0.04), LM(wood[1])), x0 + w / 2, 0.3 + k * 0.42, 1.12);
+  for (let x = x0 + 1.5; x < x1 - 1; x += 2.2) { const ring = add(new T.Mesh(new T.TorusGeometry(0.22, 0.05, 5, 12), LM(0xa8883a)), x, 1.6, 1.13); ring.rotation.y = 0; add(new T.Mesh(new T.CircleGeometry(0.2, 12), new T.MeshBasicMaterial({ color: 0x0a0806 })), x, 1.6, 1.12); }
+  add(new T.Mesh(new T.BoxGeometry(w + 0.04, 0.1, 2.64), LM(wood[2])), x0 + w / 2, 2.55, -0.2);
+  add(new T.Mesh(new T.BoxGeometry(5, 1.6, 2.0), LM(wood[2])), x0 + 6.5, 3.4, -0.3);
+  add(new T.Mesh(new T.BoxGeometry(5.04, 0.1, 2.1), LM(wood[1])), x0 + 6.5, 4.15, -0.3);
+  add(new T.Mesh(new T.BoxGeometry(0.7, 1.1, 0.04), LM(0x2a1a10)), x0 + 5.2, 3.15, 0.71);
+  [x0 + 7.0, x0 + 8.2].forEach(x => add(new T.Mesh(new T.BoxGeometry(0.5, 0.4, 0.04), LM(0x1a2a30)), x, 3.6, 0.71));
+  add(new T.Mesh(new T.CylinderGeometry(0.18, 0.2, 4.0, 8), LM(wood[1])), x1 - 3.8, 4.6, 0);
+  add(new T.Mesh(new T.BoxGeometry(2.6, 0.12, 0.12), LM(wood[1])), x1 - 3.8, 5.8, -0.9);
+  const sail = add(new T.Mesh(new T.PlaneGeometry(2.2, 1.5, 3, 2), LM(0x8a9a80, { side: T.DoubleSide })), x1 - 3.8, 5.0, -1.0); sail.rotation.z = 0.08;
+  for (let x = x0 + 0.3; x < x1; x += 0.9) add(new T.Mesh(new T.BoxGeometry(0.08, 0.6, 0.08), LM(wood[1])), x, 2.9, -1.3);
+  add(new T.Mesh(new T.BoxGeometry(w, 0.08, 0.1), LM(wood[2])), x0 + w / 2, 3.2, -1.3);
+  // Schatzkiste hinten auf dem Deck, Anker am Boden
+  add(new T.Mesh(new T.BoxGeometry(0.8, 0.5, 0.5), LM(0x8a5a2a)), x0 + 1.3, 2.85, -1.0); add(new T.Mesh(new T.BoxGeometry(0.84, 0.08, 0.54), LM(0xd8a83a)), x0 + 1.3, 3.0, -1.0);
+  const an = new T.Group(); an.add(at(new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 1.2, 6), LM(0x5a5a60)), 0, 0.6, 0)); const hook = new T.Mesh(new T.TorusGeometry(0.4, 0.06, 5, 12, Math.PI), LM(0x5a5a60)); hook.rotation.z = Math.PI; hook.position.y = 0.4; an.add(hook); an.position.set(x1 + 1.5, 0, -1.6); an.rotation.z = 0.5; g.add(an);
+  for (let i = 0; i < 8; i++) { const k = kelp(R, 0.4 + R() * 0.6, 0x4a7a3a); k.position.set(x0 + R() * w, 2.6, -1.1 + R() * 0.3); g.add(k); }
+  return g;
+}
+// Taucherausrüstung (Wunsch 02.12.: unter Wasser trägt die Figur einen Taucherhelm): Glashelm mit Messingkragen und Lampe,
+// Luftflasche mit Schlauch, Flossen. Hut und Rücken-Sachen werden so lange abgelegt. lamp = Lampe an (Tiefsee: mit Licht).
+function diverGear(fig, wear, lamp) {
+  const H = fig.H, gear = {}, brass = K.mat(0xd8a03a, { e: 0x5a3a00, ei: 0.25 });
+  if (wear && wear.hat) { const i = H.children.length - 1 - (wear.eyes ? 1 : 0), h = H.children[i]; if (h && i > 2) h.visible = false; }
+  if (fig.BK) fig.BK.children.forEach(c => { c.visible = false; });
+  const helm = new T.Group(); helm.position.set(0.02, 0.0, 0); H.add(helm); gear.helm = helm;
+  const glass = new T.Mesh(new T.SphereGeometry(0.27, 20, 14), new T.MeshLambertMaterial({ color: 0xc8f0ff, transparent: true, opacity: 0.34, depthWrite: false })); glass.renderOrder = 2; glass.castShadow = false; helm.add(glass);
+  const rim = new T.Mesh(new T.TorusGeometry(0.272, 0.016, 5, 28), brass); helm.add(rim); // Messingrand: so sieht man die Glaskugel von der Seite
+  [-1, 1].forEach(s => { const sh = new T.Mesh(sph(8), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false })); sh.scale.set(0.04, 0.08, 0.015); sh.position.set(0.1, 0.14, s * 0.2); sh.rotation.set(s * 0.6, 0, -0.6); sh.renderOrder = 3; helm.add(sh); });
+  const col = new T.Group(); col.position.set(-0.07, -0.19, 0); col.rotation.z = 0.5; helm.add(col);
+  const ring = new T.Mesh(new T.TorusGeometry(0.2, 0.05, 6, 20), brass); ring.rotation.x = Math.PI / 2; col.add(ring);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, b = new T.Mesh(sph(6), brass); b.scale.setScalar(0.025); b.position.set(Math.cos(a) * 0.2, 0.03, Math.sin(a) * 0.2); col.add(b); }
+  helm.add(at(new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 0.06, 8), brass), 0, 0.27, 0));
+  const lampG = new T.Group(); lampG.position.set(0.03, 0.31, 0); helm.add(lampG);
+  lampG.add(at(new T.Mesh(new T.CylinderGeometry(0.055, 0.065, 0.12, 10).rotateZ(Math.PI / 2), brass), 0, 0, 0));
+  const lens = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 0.02, 10).rotateZ(Math.PI / 2), lamp ? new T.MeshBasicMaterial({ color: 0xfff6c0 }) : K.mat(0xcfe8f0)); lens.position.x = 0.065; lampG.add(lens);
+  if (lamp) { gear.glow = glowSprite('rgba(255,240,170,1)', 0.9, 0.8); gear.glow.position.x = 0.1; lampG.add(gear.glow); gear.light = new T.PointLight(0xfff2d0, 7, 9, 1.3); gear.light.position.set(0.25, 0, 0); lampG.add(gear.light); }
+  // Luftflasche auf dem Rücken, Schlauch zum Helm
+  const bk = fig.BK.position, tank = new T.Group(); tank.position.set(bk.x - 0.04, bk.y + 0.1, 0); fig.B.add(tank); gear.tank = tank;
+  [-1, 1].forEach(s => { const t = new T.Mesh(new T.CapsuleGeometry(0.06, 0.26, 3, 10).rotateZ(Math.PI / 2), K.mat(0xffcf2e)); t.position.z = s * 0.065; tank.add(t); });
+  tank.add(at(new T.Mesh(new T.BoxGeometry(0.05, 0.03, 0.2), brass), -0.05, 0, 0)); tank.add(at(new T.Mesh(new T.CylinderGeometry(0.025, 0.025, 0.06, 6).rotateZ(Math.PI / 2), brass), 0.21, 0, 0));
+  const hp = H.position, a = new T.Vector3(bk.x + 0.2, bk.y + 0.1, 0), b = new T.Vector3(hp.x - 0.25, hp.y - 0.02, 0), m = a.clone().lerp(b, 0.5).add(new T.Vector3(-0.06, 0.16, 0));
+  const hose = new T.Mesh(new T.TubeGeometry(new T.QuadraticBezierCurve3(a, m, b), 10, 0.016, 5), K.mat(0x3a3a48)); fig.B.add(hose); // Schlauch hinten am Helm
+  // Flossen an den Füßen
+  fig.legs.forEach((L, i) => { const f = new T.Mesh(sph(8), K.mat(i % 2 ? 0x2fc0b0 : 0x26a89a)); f.scale.set(0.13, 0.02, 0.075); f.position.set(0.08, L.foot + 0.012, 0); L.add(f); });
+  fig.traverse(o => { if (o.isMesh && o !== glass && o.material && o.material.transparent && o.material.depthWrite === false) o.castShadow = false; });
+  return gear;
 }
 // Floß aus Planken (schaukelt), kleines Floß mit Segel (treibt), Boje (schmal, rot-weiß)
 let RF = null;
@@ -2322,7 +2750,11 @@ const LT = {
   // Wüste: heller Himmel, Dünen, Kakteen, Felsbögen, Treibsand, Windböen; Schluchten mit Boden tief unten
   wueste: { skin: 'sand', sky: ['#4fa6e8', '#fcebc4'], fog: [0xf8e6c0, 22, 64], light: { hi: 1.4, si: 2.0, sky: 0xfff6e0, ground: 0xc8a060, sun: 0xfff0d0 }, back: 0xe8c47c, ground: [0xf0cf8a, 0xc89458], floor: 0xb07a48, sun: true, sunY: 11, item: () => cactusFig(), spark: '#ff5a8a', fart: 0xe8d0a0 },
   // Wasserland: Meer mit Wellen, kleine Sandinseln mit Palmen, Flöße, Bojen, Leuchtturm
-  meer: { skin: 'meer', sky: ['#3f9fec', '#e2f6ff'], fog: [0xd8f0ff, 24, 70], light: { hi: 1.45, si: 1.8, sky: 0xeaf8ff, ground: 0x6a9ab0, sun: 0xfff6e0 }, back: 0x5ab0e0, ground: [0xf3d9a0, 0xc8a070], water: 0x2a9ad8, sun: true, sunY: 10, item: () => shell(), spark: '#ffb3c6', fart: 0xbfe8ff }
+  meer: { skin: 'meer', sky: ['#3f9fec', '#e2f6ff'], fog: [0xd8f0ff, 24, 70], light: { hi: 1.45, si: 1.8, sky: 0xeaf8ff, ground: 0x6a9ab0, sun: 0xfff6e0 }, back: 0x5ab0e0, ground: [0xf3d9a0, 0xc8a070], water: 0x2a9ad8, sun: true, sunY: 10, item: () => shell(), spark: '#ffb3c6', fart: 0xbfe8ff },
+  // Unter Wasser (Riff): türkises Wasser, Lichtstrahlen von oben, Korallen, Seetang, Fischschwärme, Wasseroberfläche oben
+  riff: { skin: 'riff', sky: ['#1a7fc0', '#5fd0e0'], fog: [0x3aa8c8, 14, 44], light: { hi: 1.3, si: 1.5, sky: 0xc8f6ff, ground: 0x2a6a80, sun: 0xe6fcff }, back: 0x6ab8b0, ground: [0xf0dca8, 0xc8b080], rock: [0xc87a8a, 0xe08a9a, 0xb06a9a, 0xf4b8c0, 0x8a4a6a], cam: 12.5, item: () => pearl(), spark: '#e8fbff', fart: 0xbfe8ff },
+  // Tiefsee: fast schwarz, Leuchtpflanzen und Leuchtfische, Höhlendecke oben, Blasenschlote, versunkenes Schiff; die Helmlampe ist das Licht
+  tief: { skin: 'tief', sky: ['#000206', '#04142a'], fog: [0x020c1a, 13, 32], light: { hi: 0.42, si: 0.35, sky: 0x5070b0, ground: 0x060a14, sun: 0x7090d0 }, back: 0x0a1424, ground: [0x3a3a4e, 0x24242e], rock: [0x3a3a4a, 0x4a4658, 0x2e2e3c, 0x6a6a84, 0x1e1e28], cam: 12.5, dark: true, item: () => glowStar(), spark: '#7ff0ff', fart: 0x4060a0 }
 };
 // kahler, krummer Baum (Dunkler Wald); Teile werden später zusammengebacken
 let DTG = null;
@@ -2349,7 +2781,7 @@ F3.level = (el, ctx) => {
   if (TH.sun) { sun = new T.Mesh(new T.SphereGeometry(2.2, 20, 14), new T.MeshBasicMaterial({ color: 0xffe14d })); scene.add(sun); const sunG = new T.Sprite(new T.SpriteMaterial({ map: K.glowTex('rgba(255,236,120,1)'), transparent: true, depthWrite: false, fog: false })); sunG.scale.setScalar(9); sun.add(sunG); }
   // Boden: Kenney-Blöcke als Streifen (wandern mit); Regenbogenland: Wolkenboden, Wald: dunkel getönt
   const tileMat = L.theme === 'regen' ? LM(0xf4f6ff, { emissive: 0x404858 }) : L.theme === 'wald' ? new T.MeshLambertMaterial({ vertexColors: true, color: 0x7a8f80 }) : undefined;
-  const tiles = [], REGEN = L.theme === 'regen', SEG = !REGEN && !!L.gaps, SUMPF = L.theme === 'sumpf', DRY = L.theme === 'dry', WUE = L.theme === 'wueste', MEER = L.theme === 'meer';
+  const tiles = [], SEA = !!L.swim, TIEF = L.theme === 'tief', REGEN = L.theme === 'regen', SEG = !REGEN && !!L.gaps, SUMPF = L.theme === 'sumpf', DRY = L.theme === 'dry', WUE = L.theme === 'wueste', MEER = L.theme === 'meer';
   // Boden mit Lücken (Sumpf: Ufer im Wasser, Trockener Wald: Schluchten): feste Stücke zwischen den Lücken, zusammengebacken
   if (SEG) {
     const parts = [], cuts = L.gaps.slice().sort((a, b) => a[0] - b[0]); let x = -24;
@@ -2388,15 +2820,78 @@ F3.level = (el, ctx) => {
     const ln = new T.LineSegments(lg, new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 })); ln.frustumCulled = false; scene.add(ln);
     winds.push({ a, b, pole, ln, sp: Array.from({ length: N }, () => ({ x: a + R() * (b - a), y: 0.6 + R() * 4, z: -0.8 + R() * 2, l: 0.6 + R() * 0.8 })) });
   });
-  if (!REGEN && !SEG) for (let i = 0; i < 16; i++) { const b = K.model('pf-block-grass-large', { receive: true, mat: tileMat }); b.position.set(-10 + i * 2.08, -1, 0); b.scale.set(1, 1, 1.6); b.traverse(x => { if (x.isMesh) x.receiveShadow = true; }); scene.add(b); tiles.push(b); }
+  if (!REGEN && !SEG && !SEA) for (let i = 0; i < 16; i++) { const b = K.model('pf-block-grass-large', { receive: true, mat: tileMat }); b.position.set(-10 + i * 2.08, -1, 0); b.scale.set(1, 1, 1.6); b.traverse(x => { if (x.isMesh) x.receiveShadow = true; }); scene.add(b); tiles.push(b); }
   if (!TH.water) { const back = new T.Mesh(new T.PlaneGeometry(1200, 70).rotateX(-Math.PI / 2), LM(TH.back, { flatShading: false })); back.position.set(L.len / 2, REGEN ? -13 : -0.02, SEG ? -37.6 : -36.6); back.receiveShadow = !REGEN; scene.add(back); }
   if (TH.floor) { const fl = new T.Mesh(new T.PlaneGeometry(1200, 60).rotateX(-Math.PI / 2), LM(TH.floor, { flatShading: false })); fl.position.set(L.len / 2, -4, -10); scene.add(fl); }
   // Sumpfwasser: wandert mit der Kamera, Wellen im Shader
   let water = null;
   if (TH.water) { water = K.water(90, 64, TH.water, { seg: 36, op: 0.9 }); water.position.set(0, -0.3, -14); scene.add(water); }
-  if (!REGEN && !SEG) { const front = new T.Mesh(new T.PlaneGeometry(1200, 6).rotateX(-Math.PI / 2), LM(TH.front, { flatShading: false })); front.position.set(L.len / 2, -0.03, 4.5); scene.add(front); }
-  const sky = [], movers = [], eyes = [], bats = [], mist = [];
-  if (REGEN) {
+  if (!REGEN && !SEG && !SEA) { const front = new T.Mesh(new T.PlaneGeometry(1200, 6).rotateX(-Math.PI / 2), LM(TH.front, { flatShading: false })); front.position.set(L.len / 2, -0.03, 4.5); scene.add(front); }
+  const sky = [], movers = [], eyes = [], bats = [], mist = [], seaFx = { rays: [], schools: [], flows: [], vents: [] };
+  if (SEA) {
+    // Unter Wasser: Sandboden, Felsen genau wie die Kollision, Riff: Korallen, Seetang, ferne Felsen; Tiefsee: Röhrenwürmer, Leuchtpflanzen, Basaltsäulen, Höhlendecke
+    if (!DOD) DOD = new T.DodecahedronGeometry(1, 0);
+    const parts = [], deco = [], kelps = [], glows = [], RK = TH.rock, S = L.surf;
+    for (let s = -24; s < L.len + 26; s += 20) parts.push(at(new T.Mesh(new T.BoxGeometry(20, 0.25, 9), LM(TH.ground[0])), s + 10, -0.125, 1.2), at(new T.Mesh(new T.BoxGeometry(20, 3, 9), LM(TH.ground[1])), s + 10, -1.75, 1.2));
+    for (let x = -20; x < L.len + 20; x += 0.7 + R() * 0.9) { const rp = new T.Mesh(new T.BoxGeometry(0.06, 0.02, 1.2 + R() * 1.6), LM(TIEF ? 0x30303e : 0xe0c890)); rp.position.set(x, 0.005, -1.5 + R() * 4.5); rp.rotation.y = (R() - 0.5) * 0.4; parts.push(rp); }
+    for (let x = -20; x < L.len + 20; x += 1.5 + R() * 2.5) { const st = new T.Mesh(DOD, LM(TIEF ? 0x2a2a36 : (R() < 0.5 ? 0xd8c8b0 : 0xb8a890))); st.scale.set(0.12 + R() * 0.15, 0.08 + R() * 0.08, 0.12 + R() * 0.12); st.position.set(x, 0.02, R() < 0.5 ? 1.6 + R() * 2.2 : -1.4 - R() * 2); parts.push(st); }
+    const inShip = r => (L.ship || []).some(([a, b]) => r[0] >= a - 0.01 && r[1] <= b + 0.01); // das Schiff malt wreck() selbst
+    L.rocks.forEach(r => { if (!inShip(r)) parts.push(seaRock(r, R, RK, S)); });
+    (L.ship || []).forEach(([a, b]) => parts.push(wreck(a, b, R)));
+    if (!TIEF) {
+      for (let x = -20; x < L.len + 20; x += 0.9 + R() * 1.6) { const c = coral(R, 0.9 + R() * 1.1); c.position.set(x, 0, -1.6 - R() * 4.5); deco.push(c); }
+      for (let x = -20; x < L.len + 20; x += 2.5 + R() * 3) { const c = coral(R, 0.35 + R() * 0.25); c.position.set(x, 0, 1.8 + R() * 1.8); deco.push(c); }
+      L.rocks.forEach(r => { if (r[3] >= S) return; const n = Math.max(1, Math.round((r[1] - r[0]) / 1.4)); for (let i = 0; i < n; i++) { const c = coral(R, 0.4 + R() * 0.3); c.position.set(r[0] + (i + 0.5) * (r[1] - r[0]) / n, r[3], -0.85); deco.push(c); } });
+      for (let x = -20; x < L.len + 20; x += 0.7 + R() * 1.2) { const k = kelp(R, 1.5 + R() * 4, R() < 0.5 ? 0x3a9a4a : 0x5ab04a); k.position.set(x, 0, -2.2 - R() * 6); kelps.push(k); }
+      for (let x = -30; x < L.len + 40; x += 6 + R() * 8) { const s = new T.Mesh(DOD, LM(R() < 0.5 ? 0x4a90a8 : 0x5aa0b0)); s.scale.set(3 + R() * 4, 2 + R() * 5, 2.5); s.position.set(x, 0, -16 - R() * 10); deco.push(s); }
+    } else {
+      const GC = [0x6ff6ff, 0xff7ae0, 0x8aff8a, 0xffe46a];
+      for (let x = -20; x < L.len + 20; x += 1.4 + R() * 2.2) { const g = new T.Group(), z = -1.6 - R() * 4; for (let k = 0; k < 4; k++) { const h = 0.3 + R() * 0.7, t = new T.Mesh(new T.CylinderGeometry(0.04, 0.05, h, 5), LM(0xe8e0d8)); t.position.set((k - 1.5) * 0.1, h / 2, (R() - 0.5) * 0.15); g.add(t); const tip = new T.Mesh(sph(6), new T.MeshBasicMaterial({ color: 0xff4a5a })); tip.scale.set(0.07, 0.05, 0.07); tip.position.set(t.position.x, h, t.position.z); glows.push(tip); } g.position.set(x, 0, z); deco.push(g); glows.slice(-4).forEach(m => m.position.add(g.position)); }
+      for (let x = -20; x < L.len + 20; x += 0.9 + R() * 1.5) { const front = R() < 0.25, z = front ? 1.7 + R() * 1.5 : -1.5 - R() * 5, h = front ? 0.25 + R() * 0.3 : 0.4 + R() * 1.4, c = GC[Math.floor(R() * GC.length)];
+        const st = new T.Mesh(new T.CylinderGeometry(0.025, 0.035, h, 4), LM(0x2a3a4a)); st.position.set(x, h / 2, z); deco.push(st);
+        for (let k = 0; k < 3; k++) { const b = new T.Mesh(sph(6), new T.MeshBasicMaterial({ color: c })); b.scale.setScalar(0.05 + R() * 0.06); b.position.set(x + (R() - 0.5) * 0.25, h * (0.6 + k * 0.2), z + (R() - 0.5) * 0.2); glows.push(b); } }
+      L.rocks.forEach(r => { if (inShip(r)) return; const w = r[1] - r[0], h = Math.min(r[3], S) - r[2], n = Math.round(w * h / 3); for (let i = 0; i < n; i++) { const b = new T.Mesh(sph(5), new T.MeshBasicMaterial({ color: GC[i % 2] })); b.scale.setScalar(0.04 + R() * 0.04); b.position.set(r[0] + 0.2 + R() * (w - 0.4), r[2] + 0.2 + R() * (h - 0.4), 1.12); glows.push(b); } });
+      for (let x = -30; x < L.len + 40; x += 3 + R() * 5) { const h = 3 + R() * 8, c = new T.Mesh(new T.CylinderGeometry(0.6 + R() * 0.8, 0.8 + R() * 0.8, h, 6), LM(R() < 0.5 ? 0x1e2230 : 0x262a3a)); c.position.set(x, h / 2 - 0.5, -7 - R() * 9); deco.push(c); }
+      for (let s = -24; s < L.len + 26; s += 20) parts.push(at(new T.Mesh(new T.BoxGeometry(20, 3, 12), LM(0x1a1a24)), s + 10, S + 1.5, -1.5));
+      for (let x = -20; x < L.len + 20; x += 0.8 + R() * 1.4) { const front = R() < 0.3, h = front ? 0.2 + R() * 0.3 : 0.4 + R() * 1.0, c = new T.Mesh(new T.ConeGeometry(0.12 + R() * 0.15, h, 5), LM(0x24242e)); c.rotation.x = Math.PI; c.position.set(x, S - h / 2 + 0.02, front ? 1.6 + R() : -1.5 - R() * 4); parts.push(c); if (R() < 0.3) { const d = new T.Mesh(sph(5), new T.MeshBasicMaterial({ color: GC[0] })); d.scale.setScalar(0.05); d.position.set(x, S - h, c.position.z); glows.push(d); } }
+    }
+    bakeChunks(scene, parts, bakeMat(TIEF ? 0x04050a : 0x082028), { cast: true, recv: true });
+    bakeChunks(scene, deco, bakeMat(TIEF ? 0x04050a : 0x0a2830));
+    if (kelps.length) { const km = bakeMat(0x0a2a20); km.onBeforeCompile = sh => { sh.uniforms.uT = SW_U; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n float sw = max(0.0, transformed.y); transformed.x += sin(uT * 1.3 + transformed.x * 0.7 + transformed.z) * 0.07 * sw; transformed.z += cos(uT * 1.1 + transformed.x * 0.5) * 0.03 * sw;'); }; bakeChunks(scene, kelps, km); }
+    if (glows.length) { seaFx.glowMat = new T.MeshBasicMaterial({ vertexColors: true }); bakeChunks(scene, glows, seaFx.glowMat); }
+    // Wasseroberfläche von unten (Riff), Lichtstrahlen
+    if (!TIEF) {
+      seaFx.surf = K.water(100, 40, 0xa8f0ff, { seg: 30, op: 0.55 }); seaFx.surf.material.side = T.DoubleSide; seaFx.surf.receiveShadow = false; seaFx.surf.position.set(0, S + 0.2, -6); scene.add(seaFx.surf);
+      const c = document.createElement('canvas'); c.width = 32; c.height = 128; const x2 = c.getContext('2d'), gv = x2.createLinearGradient(0, 0, 0, 128); gv.addColorStop(0, 'rgba(255,255,255,1)'); gv.addColorStop(1, 'rgba(255,255,255,0)'); x2.fillStyle = gv; x2.fillRect(0, 0, 32, 128);
+      x2.globalCompositeOperation = 'destination-in'; const gh = x2.createLinearGradient(0, 0, 32, 0); gh.addColorStop(0, 'rgba(0,0,0,0)'); gh.addColorStop(0.5, 'rgba(0,0,0,1)'); gh.addColorStop(1, 'rgba(0,0,0,0)'); x2.fillStyle = gh; x2.fillRect(0, 0, 32, 128);
+      const tex = new T.CanvasTexture(c);
+      for (let i = 0; i < 7; i++) { const m = new T.Mesh(new T.PlaneGeometry(1.2 + R() * 1.6, 12), new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.15, depthWrite: false, blending: T.AdditiveBlending, color: 0xd8fbff, fog: false })); m.bx = i * 5.5 - 17; m.bz = -1.8 - R() * 6; m.rotation.z = 0.25; m.ph = R() * 6; scene.add(m); seaFx.rays.push(m); }
+    }
+    // Blasen ringsum (steigen auf), Fischschwärme
+    { const c = document.createElement('canvas'); c.width = c.height = 32; const x2 = c.getContext('2d'); x2.strokeStyle = 'rgba(255,255,255,0.95)'; x2.lineWidth = 3; x2.beginPath(); x2.arc(16, 16, 12, 0, Math.PI * 2); x2.stroke(); x2.fillStyle = 'rgba(255,255,255,0.25)'; x2.fill(); x2.fillStyle = 'rgba(255,255,255,0.9)'; x2.beginPath(); x2.arc(11, 11, 3, 0, Math.PI * 2); x2.fill(); seaFx.bubTex = new T.CanvasTexture(c); }
+    const N = 70, bp = new Float32Array(N * 3); for (let i = 0; i < N; i++) bp.set([R() * 36 - 18, R() * S, -3 + R() * 6], i * 3);
+    const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.BufferAttribute(bp, 3));
+    seaFx.bubbles = new T.Points(bg, new T.PointsMaterial({ size: 0.16, map: seaFx.bubTex, transparent: true, depthWrite: false, color: TIEF ? 0x9fd0ff : 0xffffff, opacity: TIEF ? 0.45 : 0.8 })); seaFx.bubbles.frustumCulled = false; scene.add(seaFx.bubbles);
+    for (let i = 0; i < 6; i++) {
+      const cols = TIEF ? [0x7ff8ff, 0xff8af0, 0xb8ff7a] : [0xffd23f, 0xff7a5a, 0x5ad8ff, 0xffffff], c = cols[i % cols.length], sch = [];
+      for (let k = 0; k < 7; k++) { const f = new T.Group(), mt = TIEF ? new T.MeshBasicMaterial({ color: c }) : LM(c), b = new T.Mesh(sph(7), mt); b.scale.set(0.16, 0.08, 0.05); f.add(b); const tl = new T.Mesh(new T.ConeGeometry(0.07, 0.12, 3), mt); tl.rotation.z = Math.PI / 2; tl.position.x = -0.2; f.add(tl); f.position.set((k % 4) * 0.45 - (k > 3 ? 0.2 : 0), Math.floor(k / 4) * 0.3 + Math.sin(k) * 0.1, (k % 3) * 0.2); sch.push(f); }
+      const m = bake(sch, TIEF ? new T.MeshBasicMaterial({ vertexColors: true }) : bakeMat(0x102030)); m.bx = R() * 50 - 25; m.by = 1.5 + R() * (S - 3); m.bz = -3 - R() * 7; m.sp = (R() < 0.5 ? -1 : 1) * (0.6 + R() * 0.8); m.ph = R() * 6; if (m.sp < 0) m.scale.x = -1; scene.add(m); seaFx.schools.push(m);
+    }
+    // Strömungen: Striche ziehen in Strömungsrichtung; Blasenschlote: glühender Schlot, Blasensäule
+    (L.flow || []).forEach(f => {
+      const NN = 18, pos = new Float32Array(NN * 6), lg = new T.BufferGeometry(); lg.setAttribute('position', new T.BufferAttribute(pos, 3));
+      const ln = new T.LineSegments(lg, new T.LineBasicMaterial({ color: TIEF ? 0x9ff0ff : 0xffffff, transparent: true, opacity: 0.6 })); ln.frustumCulled = false; scene.add(ln);
+      const top = Math.min(f[3], S) - 0.3; seaFx.flows.push({ f, ln, sp: Array.from({ length: NN }, () => ({ x: f[0] + R() * (f[1] - f[0]), y: f[2] + 0.3 + R() * (top - f[2] - 0.3), z: -0.6 + R() * 1.6, l: 0.4 + R() * 0.6 })) });
+    });
+    (L.vents || []).forEach(v => {
+      const g = new T.Group(); g.add(at(new T.Mesh(new T.CylinderGeometry(0.45, 0.8, 0.45, 8), LM(0x2e2a30)), 0, 0.22, -0.9)); g.add(at(new T.Mesh(new T.CylinderGeometry(0.36, 0.36, 0.03, 10), new T.MeshBasicMaterial({ color: 0xff8a3a })), 0, 0.46, -0.9));
+      const gl = glowSprite('rgba(255,140,60,1)', 1.6, 0.6); gl.position.set(0, 0.6, -0.8); g.add(gl); g.position.x = v[0]; scene.add(g);
+      const NB = 26, bp2 = new Float32Array(NB * 3); for (let i = 0; i < NB; i++) bp2.set([(R() - 0.5) * v[1], R() * v[2], -0.6 + R() * 1.0], i * 3);
+      const g2 = new T.BufferGeometry(); g2.setAttribute('position', new T.BufferAttribute(bp2, 3));
+      const pts = new T.Points(g2, new T.PointsMaterial({ size: 0.24, map: seaFx.bubTex, transparent: true, depthWrite: false, color: 0xe8f8ff, opacity: 0.85 })); pts.position.x = v[0]; pts.frustumCulled = false; scene.add(pts); seaFx.vents.push({ v, pts, g });
+    });
+  } else if (REGEN) {
+
     // Ein riesiger Regenbogen über einem Wolkenmeer. Unten Regen, oben über den Regenwolken scheint die Sonne.
     const A1 = L.hills[0][1], hill = x => FL.hillAt(L, x), puffs = [], land = [], grey = [];
     for (let x = -40; x < L.len + 50; x += 4 + R() * 4) for (let k = 0; k < 3; k++) { const c = cloudPuff(2.6 + R() * 2.6); c.position.set(x + R() * 3, -11.5 + R() * 2.5 + k * 0.6, -4 - k * 11 - R() * 8); puffs.push(c); }
@@ -2571,7 +3066,8 @@ F3.level = (el, ctx) => {
       const g = new T.Group(), b = ball(0.17, iceM, { seg: 8 }); g.add(b); g.ball = b; const sh = new T.Mesh(new T.CircleGeometry(0.3, 12).rotateX(-Math.PI / 2), shotSh);
       b.cap = new T.Mesh(new T.SphereGeometry(1.05, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), capM); b.cap.position.y = 0.35; b.cap.scale.set(1, 0.6, 1); b.add(b.cap);
       if (!STARG) { const s = new T.Shape(); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 + Math.PI / 2, r = k % 2 ? 0.12 : 0.3; if (k) s.lineTo(Math.cos(a) * r, Math.sin(a) * r); else s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } s.closePath(); STARG = new T.ExtrudeGeometry(s, { depth: 0.08, bevelEnabled: false }); STARG.translate(0, 0, -0.04); }
-      g.star = tm(STARG, starM); g.add(g.star); scene.add(g, sh); g.sh = sh; shots[i] = g;
+      g.star = tm(STARG, starM); g.add(g.star);
+      g.spike = tm(new T.ConeGeometry(0.07, 0.34, 5), K.mat(0xfff0c0)); g.add(g.spike); scene.add(g, sh); g.sh = sh; shots[i] = g;
     }
     return shots[i];
   };
@@ -2579,7 +3075,7 @@ F3.level = (el, ctx) => {
   const farts = []; const fartMat = new T.MeshLambertMaterial({ color: TH.fart, transparent: true, opacity: 0.75, flatShading: true });
   const getFart = i => { if (!farts[i]) { const c = new T.Group(); [[0, 0, 0.35], [0.3, 0.12, 0.25], [-0.28, 0.08, 0.27], [0.05, 0.3, 0.22]].forEach(b => { const s = new T.Mesh(new T.IcosahedronGeometry(b[2], 1), fartMat); s.position.set(b[0], b[1], 0); c.add(s); }); scene.add(c); farts[i] = c; } return farts[i]; };
   // Endgegner, Schüsse (Flauschkugeln bzw. Sporenkugeln), Blitze mit Schatten
-  let boss = null; if (st.boss) { boss = bossModel(st.boss.type); boss.bs = boss.body.scale.toArray(); boss.position.set(st.boss.x, st.boss.y, 0); boss.rotation.y = -0.4; scene.add(boss); }
+  let boss = null; if (st.boss) { boss = bossModel(st.boss.type, TH.dark ? 'light' : undefined); boss.bs = boss.body.scale.toArray(); boss.position.set(st.boss.x, st.boss.y, 0); boss.rotation.y = -0.4; scene.add(boss); }
   const spore = L.theme === 'wald', wc = spore ? [0xb48cff, 0xd8c0ff, 0x8a5cff, 'rgba(170,120,255,1)'] : MEER ? [0x8fd8ff, 0xf0fbff, 0x3a9ae0, 'rgba(140,210,255,1)'] : [0xff7ac8, 0xffb3de, 0xff3fa8, 'rgba(255,120,200,1)'];
   const waves = [];
   const getWave = i => {
@@ -2629,6 +3125,14 @@ F3.level = (el, ctx) => {
   // Figur (Drehpunkt in der Mitte für den Salto)
   const piv = new T.Group(); scene.add(piv);
   const fig = K.char(ctx.char, ctx.wear); fig.position.y = -0.55; piv.add(fig);
+  // unter Wasser: Taucherhelm (springt beim Start mit „Plopp“ auf), Blasen steigen aus dem Helm
+  const gear = SEA ? diverGear(fig, ctx.wear, !!TH.dark) : null, bubs = [], bubM = K.mat(0xeaffff, { t: 0.55 }), V1 = new T.Vector3(); let bubT = 0, dk = 0;
+  const LI = { h: Lt.hemi.intensity, s: Lt.sun.intensity };
+  if (gear) { gear.helm.scale.setScalar(0.01); A.add(0.5, k => { const e = 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2); gear.helm.scale.setScalar(Math.max(0.01, e)); }); }
+  const emitBub = n => {
+    if (!gear) return; gear.helm.getWorldPosition(V1);
+    for (let k = 0; k < n; k++) { let b = bubs.find(x => !x.visible); if (!b) { if (bubs.length >= 16) return; b = new T.Mesh(sph(8), bubM); b.castShadow = false; scene.add(b); bubs.push(b); } b.visible = true; b.position.set(V1.x + (Math.random() - 0.5) * 0.15, V1.y + 0.3 + k * 0.14, V1.z + 0.1); b.life = 0; b.s = 0.04 + Math.random() * 0.04; b.scale.setScalar(b.s); }
+  };
   const CAMD = TH.cam || 10;
   let camB = FL.hillAt(L, st.p.x), camX = st.p.x + 3, camY = camB + 2.2, camD = CAMD, tt = 0, cheer = 0;
   const fit = (w, h) => { cam.fov = h > w ? 55 : 38; cam.updateProjectionMatrix(); };
@@ -2644,6 +3148,7 @@ F3.level = (el, ctx) => {
       const a0 = L.arena[0], a1 = L.arena[1], need = Math.abs(p.x - B.x) + 5, tanH = Math.tan(cam.fov * Math.PI / 360) * Math.max(0.5, cam.aspect);
       tx = Math.max(a0 + 3, Math.min(a1 - 3, (p.x + B.x) / 2)); td = Math.max(Math.max(11, CAMD), Math.min(18, need / (2 * tanH))); ty = 2.6 + Math.max(0, p.y - 2, B.y - 1.5) * 0.5;
     }
+    if (SEA) ty = L.surf / 2 + 0.2 + (p.y + 0.5 - L.surf / 2) * 0.3; // unter Wasser: fast die ganze Wassersäule im Bild
     const k = Math.min(1, dt * 3.2); camX += (tx - camX) * k; camY += (ty - camY) * k; camD += (td - camD) * Math.min(1, dt * 1.5);
     cam.position.set(camX, camY + 0.6, camD); cam.lookAt(camX, camY - 0.5, 0);
     Lt.sun.position.set(camX + 4, camY + 8, 7); Lt.sun.target.position.set(camX, camY - 2, 0);
@@ -2662,6 +3167,24 @@ F3.level = (el, ctx) => {
     }
     springs.forEach(s => { s.sq = Math.max(0, s.sq - dt * 3); s.g.scale.set(1 + s.sq * 0.15, 1 - s.sq * 0.35, 1); });
     if (water) { water.position.x = camX; water.tick(tt); }
+    if (SEA) {
+      SW_U.value = tt;
+      if (seaFx.surf) { seaFx.surf.position.x = camX; seaFx.surf.tick(tt); }
+      seaFx.rays.forEach(m => { m.position.set(camX + m.bx + Math.sin(tt * 0.2 + m.ph) * 1.2, L.surf - 5.2, m.bz); m.material.opacity = 0.11 + Math.sin(tt * 0.7 + m.ph) * 0.05; });
+      { const b = seaFx.bubbles, a = b.geometry.attributes.position, v = a.array; b.position.x = camX; for (let i = 0; i < v.length; i += 3) { v[i + 1] += (0.5 + (i % 5) * 0.12) * dt; v[i] += Math.sin(tt * 2 + i) * 0.003; if (v[i + 1] > L.surf) v[i + 1] = 0; } a.needsUpdate = true; b.material.opacity = (TIEF ? 0.45 : 0.8) * (1 - dk * 0.7); }
+      seaFx.schools.forEach(m => { m.bx += m.sp * dt; if (m.bx > 28) m.bx -= 56; if (m.bx < -28) m.bx += 56; m.position.set(camX + m.bx, m.by + Math.sin(tt * 0.8 + m.ph) * 0.3, m.bz); });
+      seaFx.flows.forEach(w => {
+        const f = w.f, vis = f[1] > camX - 20 && f[0] < camX + 20; w.ln.visible = vis; if (!vis) return;
+        const a = w.ln.geometry.attributes.position, v = a.array, dir = Math.sign(f[4]) || 1;
+        w.sp.forEach((s, i) => { s.x += f[4] * 2.2 * dt; if (s.x > f[1]) s.x = f[0]; if (s.x < f[0]) s.x = f[1]; const y = s.y + Math.sin(tt * 3 + i) * 0.06; v.set([s.x, y, s.z, s.x - dir * s.l, y, s.z], i * 6); }); a.needsUpdate = true;
+      });
+      seaFx.vents.forEach(w => { const vis = Math.abs(w.v[0] - camX) < 20; w.pts.visible = vis; if (!vis) return; const a = w.pts.geometry.attributes.position, v = a.array; for (let i = 0; i < v.length; i += 3) { v[i + 1] += (3.2 + (i % 4) * 0.5) * dt; v[i] = Math.sin(tt * 3 + i) * w.v[1] * 0.35; if (v[i + 1] > w.v[2]) v[i + 1] = 0; } a.needsUpdate = true; });
+      // Tiefsee: Funzel macht das Licht aus (nur seine Laterne und die Helmlampe leuchten)
+      if (TIEF) { dk += ((B && B.dark ? 1 : 0) - dk) * Math.min(1, dt * 5); Lt.hemi.intensity = LI.h * (1 - 0.85 * dk); Lt.sun.intensity = LI.s * (1 - 0.9 * dk); if (seaFx.glowMat) seaFx.glowMat.color.setScalar(1 - 0.8 * dk); }
+      bubT -= dt; if (bubT <= 0) { bubT = 1.1 + Math.random() * 0.6; emitBub(1); }
+      bubs.forEach(b => { if (!b.visible) return; b.life += dt; b.position.y += (0.9 + b.s * 8) * dt; b.position.x += Math.sin(tt * 6 + b.s * 90) * 0.004; b.scale.setScalar(b.s * (1 + b.life * 0.3)); if (b.life > 3.5 || b.position.y > L.surf) b.visible = false; });
+      if (gear && gear.glow) gear.glow.material.opacity = 0.7 + Math.sin(tt * 2) * 0.1;
+    }
     // Flöße schaukeln (und kippen leicht), treibende fahren hin und her
     rafts.forEach(r => { const vis = Math.abs(r.c.x - camX) < 20; r.g.visible = vis; if (!vis) return; r.g.position.set(FL.supX(st, r.s), FL.supY(st, r.s), 0); r.g.body.rotation.z = Math.sin(st.t * FL.PHYS.BOB_W + r.c.ph + 1.2) * 0.05; r.g.body.rotation.x = Math.sin(st.t * 1.7 + r.c.ph) * 0.03; });
     sandFx.forEach(s => { s.rings.rotation.y = tt * 0.6; });
@@ -2685,6 +3208,7 @@ F3.level = (el, ctx) => {
     const mode = st.done ? 'cheer' : !p.ground ? 'float' : Math.abs(p.vx) > 0.5 ? 'run' : (cheer > 0 ? 'cheer' : 'idle');
     if (cheer > 0) cheer -= dt;
     fig.pose(tt, mode);
+    if (SEA && !p.ground && !st.done) { fig.legs.forEach((l, i) => { l.rotation.z = (i < 2 ? 0.6 : -0.5) + Math.sin(tt * 9 + i * Math.PI) * 0.35; }); fig.B.rotation.z = Math.max(-0.25, Math.min(0.3, p.vy * 0.05)); } // Beinschlag mit den Flossen
     piv.visible = !(p.inv > 0 && Math.floor(p.inv * 10) % 2 === 0);
     // Sachen
     st.items.forEach((it, i) => { const g = items[i]; if (it.got) { g.visible = false; return; } if (Math.abs(it.x - camX) > 16) { g.visible = false; return; } g.visible = true; g.rotation.y = tt * 2 + i; g.position.y = it.y + Math.sin(tt * 3 + i) * 0.06; });
@@ -2692,7 +3216,8 @@ F3.level = (el, ctx) => {
     if (st.mons.length > mons.length) addMons();
     st.mons.forEach((m, i) => { const g = mons[i]; const vis = Math.abs(m.x - camX) < 18; g.visible = vis; if (!vis) return; g.position.set(m.x, m.y, 0); poseMon(g, m, tt); });
     for (let i = st.mons.length; i < mons.length; i++) mons[i].visible = false;
-    st.shots.forEach((s, i) => { const g = getShot(i), b = g.ball; g.visible = g.sh.visible = true; g.position.set(s.x, s.y, 0); g.rotation.z = tt * 6; const ac = s.k === 'acorn', sf = s.k === 'star', dr = s.k === 'drop'; g.star.visible = sf; b.visible = !sf; b.material = ac ? acornM : dr ? dropM : iceM; const k = dr ? 1.2 : 1; b.scale.set(0.17 * k * (ac ? 0.85 : 1), 0.17 * k * (ac ? 1.15 : 1), 0.17 * k * (ac ? 0.85 : 1)); b.cap.visible = ac; const gy = FL.groundAt(L, s.x); g.sh.visible = gy > -50; g.sh.position.set(s.x, gy + 0.03, 0); const near = Math.max(0, 1 - (s.y - gy) / 3); g.sh.scale.setScalar(0.5 + near * 0.6); g.sh.material.opacity = 0.15 + near * 0.3; });
+    st.shots.forEach((s, i) => { const g = getShot(i), b = g.ball; g.visible = g.sh.visible = true; g.position.set(s.x, s.y, 0); g.rotation.z = tt * 6; const ac = s.k === 'acorn', sf = s.k === 'star', dr = s.k === 'drop'; g.star.visible = sf; b.visible = !sf; b.material = ac ? acornM : dr ? dropM : iceM; const k = dr ? 1.2 : 1; b.scale.set(0.17 * k * (ac ? 0.85 : 1), 0.17 * k * (ac ? 1.15 : 1), 0.17 * k * (ac ? 0.85 : 1)); b.cap.visible = ac; const gy = FL.groundAt(L, s.x); g.sh.visible = gy > -50; g.sh.position.set(s.x, gy + 0.03, 0); const near = Math.max(0, 1 - (s.y - gy) / 3); g.sh.scale.setScalar(0.5 + near * 0.6); g.sh.material.opacity = 0.15 + near * 0.3;
+      const sp = s.k === 'spike'; g.spike.visible = sp; if (sp) { b.visible = false; g.sh.visible = false; g.rotation.z = Math.atan2(s.vy, s.vx) - Math.PI / 2; } });
     for (let i = st.shots.length; i < shots.length; i++) shots[i].visible = shots[i].sh.visible = false;
     st.clouds.forEach((c, i) => { const g = getFart(i); g.visible = true; g.position.set(c.x, c.y, 0.1); g.scale.setScalar(0.8 + (2.2 - c.t) * 0.25); });
     for (let i = st.clouds.length; i < farts.length; i++) farts[i].visible = false;
@@ -2749,6 +3274,22 @@ F3.level = (el, ctx) => {
         boss.tents.forEach(t => { t.rotation.x = t.r0.x + Math.sin(tt * 3 + t.ph) * 0.15; t.rotation.z = t.r0.z + Math.cos(tt * 2.5 + t.ph) * 0.12; });
         if (B.state === 'raise') boss.mouth.scale.y = 0.35;
       }
+      if (boss.core) {
+        // Plustro: wächst beim Aufblasen (Stacheln fahren aus, Warnschein), schrumpft schlapp und klein
+        const d = FL.BOSS.plustro, kk = B.h / d.h, pf = B.state === 'puff' ? Math.min(1, B.t / d.puff) : B.spk ? 1 : 0;
+        boss.body.scale.multiplyScalar(kk); boss.spikes.scale.setScalar(Math.max(0.02, pf)); boss.spikes.visible = pf > 0.05;
+        boss.warn.material.opacity = B.state === 'puff' ? 0.45 + Math.sin(tt * 20) * 0.35 : B.spk ? 0.25 : 0; boss.warn.position.y = B.h / 2;
+        boss.glow.position.y = B.h * 0.9; if (B.state === 'shrink') boss.mouth.scale.y = 0.25;
+        boss.core.rotation.z = B.state === 'swim' ? Math.sin(tt * 3) * 0.08 : 0;
+      }
+      if (boss.lamp) {
+        // Funzel: Laterne zur Figur hin, blinkt vor dem Schnappen; Maul klappt auf
+        boss.body.scale.x *= (B.dir || -1) > 0 ? 1 : -1;
+        const bl = B.state === 'aim' ? (Math.sin(tt * 24) > 0 ? 1 : 0.2) : free ? 0.9 : 0.75 + Math.sin(tt * 3) * 0.15;
+        boss.lamp.material.opacity = bl; boss.lamp.scale.setScalar(1.8 * (B.state === 'aim' ? 1.3 : 1)); if (boss.lampL) boss.lampL.intensity = 6 * bl;
+        const jw = B.state === 'snap' ? -0.75 : B.state === 'aim' ? -0.3 : free ? -0.15 + Math.sin(tt * 6) * 0.1 : -0.06; boss.jaw.rotation.z += (jw - boss.jaw.rotation.z) * Math.min(1, dt * 12);
+        boss.body.position.y = B.state === 'lure' || free ? Math.sin(tt * 2.5) * 0.08 : 0;
+      }
       // Quabbel: Zunge; Maul auf, wenn sie gleich kommt
       if (tongue) { const on = (B.tl || 0) > 0.05; tongue.visible = on; if (on) { tongue.position.set(B.x + B.dir * FL.BOSS.quabbel.w * 0.35, 0.7, 0.55); tongue.bar.scale.set(B.tl, 1, 1); tongue.tip.position.x = B.tl; tongue.scale.x = B.dir; } if (B.state === 'aim' || B.state === 'lick') boss.mouth.scale.y = 0.4; }
       if (boss.green) { boss.green.visible = free; boss.dry.visible = !free; boss.body.rotation.z += ((tired || hit ? 0.16 : 0) - boss.body.rotation.z) * Math.min(1, dt * 5); }
@@ -2758,7 +3299,7 @@ F3.level = (el, ctx) => {
     goal.position.y = 6.6 + Math.sin(tt * 2) * 0.1;
   };
   // Ereignisse aus der Logik: Glitzer, Text
-  let sandSaid = false;
+  let sandSaid = false; const said = {};
   const fx = e => {
     const v = new T.Vector3(e.x, (e.y || 0) + 0.3, 0.3);
     if (e.type === 'item') {
@@ -2780,6 +3321,14 @@ F3.level = (el, ctx) => {
     else if (e.type === 'leap') sparks(scene, A, new T.Vector3(e.x, 0.05, 0.3), 8, '#bfe8ff', 0.8);
     else if (e.type === 'screech') floatText(scene, A, 'Kriii!', new T.Vector3(e.x, e.y + 1.0, 0.3), '#5a6a8a');
     else if (e.type === 'slap') { sparks(scene, A, new T.Vector3(e.x, 0.2, 0.4), 14, '#bfe8ff', 1.6); floatText(scene, A, 'Platsch!', new T.Vector3(e.x, 1.6, 0.3), '#3a8ad8'); }
+    else if (e.type === 'swim') emitBub(2);
+    else if (e.type === 'flow') { if (!said.flow) { said.flow = 1; floatText(scene, A, 'Strömung!', new T.Vector3(e.x, e.y + 1.6, 0.3), TIEF ? '#7ff0ff' : '#2a7ad8'); } }
+    else if (e.type === 'vent') { sparks(scene, A, new T.Vector3(e.x, (e.y || 0) + 0.3, 0.3), 6, '#e8fbff', 0.8); if (!said.vent) { said.vent = 1; floatText(scene, A, 'Blubb!', new T.Vector3(e.x, (e.y || 0) + 1.6, 0.3), '#7ff0ff'); } }
+    else if (e.type === 'puff') floatText(scene, A, 'Pluster!', new T.Vector3(e.x, e.y + 1.4, 0.4), '#d8862a');
+    else if (e.type === 'spikes') sparks(scene, A, new T.Vector3(e.x, e.y, 0.4), 12, '#fff0c0', 1.8);
+    else if (e.type === 'pfft') floatText(scene, A, 'Pffft!', new T.Vector3(e.x, e.y + 0.6, 0.4), '#8a6a3a');
+    else if (e.type === 'lure') { if (!said.lure) { said.lure = 1; floatText(scene, A, 'Licht aus!', new T.Vector3(e.x, e.y + 0.8, 0.4), '#fff6a0'); } }
+    else if (e.type === 'snap') floatText(scene, A, 'Schnapp!', new T.Vector3(e.x, e.y + 1.6, 0.4), '#ffe66d');
     else if (e.type === 'heart') { sparks(scene, A, v, 8, '#ff4f8b', 0.9); floatText(scene, A, '+1 ♥', v, '#ff4f8b'); }
     else if (e.type === 'stomp') { if (TH.skin === 'sturm') { sparks(scene, A, v, 12, '#ffffff', 1.4); floatText(scene, A, 'Flusch!', v, '#6a8ad8'); } else sparks(scene, A, v, 10, '#ffe66d', 1.2); }
     else if (e.type === 'hit' || e.type === 'boing') sparks(scene, A, v, 6, '#ffffff', 0.8);
@@ -2930,7 +3479,8 @@ F3.sticker = (id, w) => {
   if (what === 'cup') o = cupModel(TH.item());
   else if (what === 'boss') { o = bossModel(L.boss.type, true); o.aura.visible = false; o.glow.visible = false; }
   else o = monster(what, FL.MON[what], TH.skin);
-  o.rotation.y = what === 'cup' ? 0.25 : -0.3; SN.sc.add(o); o.updateMatrixWorld(true);
+  o.rotation.y = what === 'cup' ? 0.25 : TH.skin === 'tief' && what === 'fast' ? -0.9 : -0.3; if (what === 'ray') o.rotation.x = 0.75; // Rochen von oben, Aal mit dem Kopf zur Kamera
+  SN.sc.add(o); o.updateMatrixWorld(true);
   const box = new T.Box3(); o.traverse(x => { if (x.isMesh && x.visible) { if (!x.geometry.boundingBox) x.geometry.computeBoundingBox(); box.union(x.geometry.boundingBox.clone().applyMatrix4(x.matrixWorld)); } });
   const c = box.getCenter(new T.Vector3()), s = box.getSize(new T.Vector3()), R = Math.max(s.x, s.y, s.z * 0.7) * 0.6 + 0.04;
   SN.r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); SN.r.setSize(w, w, false);
@@ -2996,6 +3546,9 @@ const SND = {
   sand: () => tone(180, 0.35, 'triangle', 90, 0.05), burst: () => { tone(90, 0.3, 'sawtooth', 50, 0.07); setTimeout(() => tone(400, 0.2, 'sine', 200, 0.04), 50); },
   leap: () => tone(520, 0.2, 'sine', 900, 0.05), screech: () => { tone(1500, 0.12, 'triangle', 1100, 0.05); setTimeout(() => tone(1400, 0.15, 'triangle', 900, 0.05), 130); },
   slap: () => { tone(300, 0.2, 'sine', 100, 0.1); setTimeout(() => tone(600, 0.3, 'triangle', 150, 0.04), 40); },
+  swim: () => tone(240 + Math.random() * 80, 0.12, 'sine', 520, 0.035), flow: () => tone(260, 0.5, 'triangle', 200, 0.035), vent: () => { tone(300, 0.1, 'sine', 700, 0.05); setTimeout(() => tone(420, 0.1, 'sine', 900, 0.04), 90); },
+  puff: () => tone(200, 0.9, 'sine', 520, 0.06), spikes: () => tone(1200, 0.12, 'triangle', 700, 0.05), pfft: () => tone(500, 0.6, 'sawtooth', 90, 0.03),
+  lure: () => tone(880, 0.6, 'sine', 660, 0.04), snap: () => { tone(160, 0.12, 'square', 90, 0.08); setTimeout(() => tone(120, 0.1, 'square', 70, 0.06), 70); }, lighton: () => tone(520, 0.3, 'triangle', 780, 0.04),
   buy: () => [660, 880, 1320].forEach((f, i) => setTimeout(() => tone(f, 0.14, 'triangle'), i * 90))
 };
 // Sammelding oben rechts je Land (eigene SVG, keine Emoji)
@@ -3006,7 +3559,9 @@ const ICON = {
   sumpf: '<ellipse cx="20" cy="31" rx="16" ry="5" fill="#4f9a3a"/><g fill="#ff8fc8"><path d="M20 30 Q12 22 14 12 Q20 18 20 30Z"/><path d="M20 30 Q28 22 26 12 Q20 18 20 30Z"/><path d="M20 30 Q8 28 5 19 Q14 20 20 30Z"/><path d="M20 30 Q32 28 35 19 Q26 20 20 30Z"/></g><path d="M20 30 Q16 20 20 9 Q24 20 20 30Z" fill="#ffd0e8"/><circle cx="20" cy="26" r="3" fill="#ffe066"/>',
   dry: '<path d="M20 4 Q31 19 31 26 A11 11 0 0 1 9 26 Q9 19 20 4Z" fill="#5ab8ff"/><path d="M14 25 A6 6 0 0 0 18 31" stroke="#fff" stroke-width="2.4" fill="none" opacity=".75" stroke-linecap="round"/>',
   wueste: '<path d="M14 9 Q20 4 26 9 L24 12 L16 12Z" fill="#7cc04a"/><ellipse cx="20" cy="24" rx="11" ry="13" fill="#a8307e"/><g fill="#ffe08a"><circle cx="15" cy="19" r="1.3"/><circle cx="24" cy="18" r="1.3"/><circle cx="19" cy="25" r="1.3"/><circle cx="26" cy="27" r="1.3"/><circle cx="14" cy="29" r="1.3"/><circle cx="21" cy="32" r="1.3"/></g><ellipse cx="15" cy="17" rx="2.5" ry="4" fill="#fff" opacity=".35"/>',
-  meer: '<path d="M20 6 L34 30 Q20 37 6 30Z" fill="#ffb3c6"/><g stroke="#e0708e" stroke-width="2" fill="none" stroke-linecap="round"><path d="M20 8 L20 33"/><path d="M20 8 L13 31"/><path d="M20 8 L27 31"/><path d="M20 8 L8 29"/><path d="M20 8 L32 29"/></g><ellipse cx="20" cy="33" rx="5" ry="2.5" fill="#f08aa6"/>'
+  meer: '<path d="M20 6 L34 30 Q20 37 6 30Z" fill="#ffb3c6"/><g stroke="#e0708e" stroke-width="2" fill="none" stroke-linecap="round"><path d="M20 8 L20 33"/><path d="M20 8 L13 31"/><path d="M20 8 L27 31"/><path d="M20 8 L8 29"/><path d="M20 8 L32 29"/></g><ellipse cx="20" cy="33" rx="5" ry="2.5" fill="#f08aa6"/>',
+  riff: '<circle cx="20" cy="21" r="13" fill="#f4f0ea"/><circle cx="20" cy="21" r="13" fill="none" stroke="#c8c0d8" stroke-width="1.5"/><ellipse cx="15" cy="15" rx="4" ry="3" fill="#fff"/><circle cx="25" cy="27" r="3" fill="#e0d8e8" opacity=".7"/>',
+  tief: '<path d="M20 3 L24.5 15 L37 15.5 L27 23 L31 36 L20 28.5 L9 36 L13 23 L3 15.5 L15.5 15Z" fill="#8ff2ff" stroke="#2a7aa8" stroke-width="1.5" stroke-linejoin="round"/><circle cx="20" cy="20" r="4" fill="#fff"/>'
 };
 document.addEventListener('pointerdown', audio, { capture: true });
 
