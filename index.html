@@ -27,6 +27,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
 .purse{display:flex;gap:8px}
 .purse span,.small{background:rgba(255,255,255,.92);border-radius:22px;padding:8px 14px;font-weight:800;font-size:20px;box-shadow:0 3px 0 rgba(90,70,104,.25)}
 .small{min-width:48px;min-height:44px;font-size:17px}
+.small.mus.off{opacity:.6}
 /* Karte */
 .labs{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lab3d{position:absolute;left:0;top:0;pointer-events:auto;background:rgba(255,255,255,.94);border-radius:16px;padding:5px 12px;font-weight:800;font-size:16px;box-shadow:0 3px 0 rgba(90,70,104,.25);white-space:nowrap;text-align:center;line-height:1.15}
@@ -139,6 +140,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
       <a class="small back" id="mBack" href="../flauschi/?from=flauschi-land">◀ Menü</a>
       <h1 class="ttl">Flauschi Land <span class="testb" id="mTest" style="display:none">TEST</span></h1>
       <div class="purse"><span class="tix" id="mTix">🎟 0</span><span class="stars" id="mStars">⭐ 0</span></div>
+      <button class="small mus" id="mMus" data-act="music" aria-label="Musik an oder aus">🎵</button>
       <button class="small" data-act="parents" aria-label="Eltern">Eltern</button>
       <button class="small" data-act="about" aria-label="Über die App">i</button>
     </header>
@@ -170,7 +172,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 
   <div id="modal" class="modal"><div class="card" id="mCard"></div></div>
 </div>
-<script>window.FLMETA = {"version":"0.7.0","built":"02.12.2026 21:52","credits":[["Idee, Konzept, Architektur, Projektleitung und Tests","M.G."],["Programmiert von","KI Claude Opus 5.5 (Anthropic)"]],"note":"Gemeinsames Belohnungsspiel der Flauschi-Lernapps. Tickets kommen aus den Lernapps (Flauschi-Konto auf diesem Gerät). Alle Figuren und Monster selbst gestaltet; Bäume, Blumen und Steine in 3D aus den freien Kenney-Paketen (CC0, kenney.nl), 3D mit three.js (MIT). Keine Daten nach außen, keine Werbung, keine Käufe."};</script>
+<script>window.FLMETA = {"version":"0.8.0","built":"02.12.2026 23:02","music":{"karte":{"file":"karte-fc7828cf.mp3","gain":0.861},"land01":{"file":"land01-e10fb3f8.mp3","gain":0.9},"land02":{"file":"land02-e33e2b30.mp3","gain":0.875},"land03":{"file":"land03-4fd0366a.mp3","gain":1},"land04":{"file":"land04-d03ee79c.mp3","gain":0.794},"land05":{"file":"land05-05b25c89.mp3","gain":0.898},"land06":{"file":"land06-c33e8611.mp3","gain":0.827},"land07":{"file":"land07-19d6afd0.mp3","gain":0.89},"land08":{"file":"land08-82e89605.mp3","gain":0.99},"land09":{"file":"land09-2a0d0b00.mp3","gain":0.948}},"credits":[["Idee, Konzept, Architektur, Projektleitung und Tests","M.G."],["Programmiert von","KI Claude Opus 5.5 (Anthropic)"]],"note":"Gemeinsames Belohnungsspiel der Flauschi-Lernapps. Tickets kommen aus den Lernapps (Flauschi-Konto auf diesem Gerät). Alle Figuren und Monster selbst gestaltet; Bäume, Blumen und Steine in 3D aus den freien Kenney-Paketen (CC0, kenney.nl), 3D mit three.js (MIT). Keine Daten nach außen, keine Werbung, keine Käufe."};</script>
 <script>/* Flauschi-Konto v1 – gemeinsames Punktekonto aller Flauschi-Lernapps (Klarinette, Englisch, Mathe, …).
    Vertrag: docs/FLAUSCHI_KONTO.md. Diese Datei wird in jede Lern-App unverändert kopiert (Prüfsumme vergleichen).
    Funktioniert nur, wenn alle Apps unter derselben Herkunft laufen: https://jaibai5.github.io/<app>/
@@ -274,6 +276,96 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   function guard(id) { if (!web() || !needsProfile()) return false; go(pickURL(id), true); return true; }
 
   root.FlauschiMenue = { V: V, MENU: MENU, APPS: APPS, HOME: HOME, app: app, web: web, from: from, homeURL: homeURL, pickURL: pickURL, appURL: appURL, needsProfile: needsProfile, home: home, guard: guard };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>/* Flauschi-Musik v1 – Hintergrundmusik für Gesamtmenü und Flauschi Land (nicht für Lernapps mit Mikrofon).
+   Quelle: Start/shared/musik.js. Kopie mit Prüfsumme in Flauschi_Land/shared/. Vertrag: docs/FLAUSCHI_MENUE.md (Abschnitt Musik).
+   Lautstärke-Konzept:
+   - Musik liegt deutlich unter den Spieltönen: Stufen leise 0,2 · mittel 0,35 (Standard) · laut 0,55 der vollen Lautstärke.
+   - Jedes Stück hat einen Ausgleich (gain, gemessen beim Build), damit alle Lieder gleich laut wirken.
+   - Ein- und Ausblenden (1,2 s / 0,6 s), Überblenden beim Wechsel, kurz leiser bei Jingles (duck), gedämpft in der Pause (dim).
+   - Seite im Hintergrund: Musik hält an und läuft danach weiter.
+   - Einstellung gilt für alle Flauschi-Seiten: Konto set.music = { on: true|false, lvl: 'leise'|'mittel'|'laut' }.
+   Browser spielen erst nach dem ersten Tippen: play() wartet dann automatisch darauf. */
+(function (root) {
+  'use strict';
+  var V = 1, LVL = { leise: 0.2, mittel: 0.35, laut: 0.55 }, KEY = 'flauschi_konto_v1';
+  var cur = null, want = null, duckK = 1, dimK = 1, timer = 0, unlocked = false, hidden = false, base = 'musik/';
+  function store() { try { return root.localStorage; } catch (e) { return null; } }
+  function readK() { try { var o = JSON.parse((store() && store().getItem(KEY)) || 'null'); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } }
+  function settings() {
+    var k = readK(), m = k && k.set && k.set.music;
+    return { on: !(m && m.on === false), lvl: m && LVL[m.lvl] ? m.lvl : 'mittel' };
+  }
+  // Einstellung ins Konto schreiben (nur set.music; alles andere bleibt, wie es ist)
+  function setSettings(p) {
+    var k = readK(); if (!k) return settings();
+    if (!k.set || typeof k.set !== 'object') k.set = {};
+    var m = settings(); if (p && typeof p.on === 'boolean') m.on = p.on; if (p && LVL[p.lvl]) m.lvl = p.lvl;
+    k.set.music = m; try { store().setItem(KEY, JSON.stringify(k)); } catch (e) {}
+    if (!m.on) { stopTrack(cur, 0.4); cur = null; } else if (want && !cur) start(want); else apply(0.3);
+    return m;
+  }
+  function target(t) { var s = settings(); return s.on && !hidden ? Math.min(1, LVL[s.lvl] * (t.gain || 1) * duckK * dimK) : 0; }
+  // alle laufenden Stücke weich auf ihr Ziel bringen; ausgeblendete Stücke werden angehalten
+  var fades = [];
+  function fadeTo(t, to, sec, end) {
+    fades = fades.filter(function (f) { return f.t !== t; });
+    fades.push({ t: t, from: t.el.volume, to: to, d: Math.max(0.01, sec), s: Date.now(), end: end });
+    if (!timer) timer = setInterval(step, 40);
+  }
+  function step() {
+    var now = Date.now();
+    fades = fades.filter(function (f) {
+      var k = Math.min(1, (now - f.s) / 1000 / f.d), e = k * k * (3 - 2 * k);
+      try { f.t.el.volume = Math.max(0, Math.min(1, f.from + (f.to - f.from) * e)); } catch (x) {}
+      if (k >= 1) { if (f.end) f.end(); return false; } return true;
+    });
+    if (!fades.length) { clearInterval(timer); timer = 0; }
+  }
+  function apply(sec) { if (cur) fadeTo(cur, target(cur), sec == null ? 0.4 : sec); }
+  function start(t) {
+    var s = settings(); if (!s.on || hidden) return;
+    var el = new Audio(); el.src = base + t.file; el.loop = true; el.preload = 'auto'; el.volume = 0;
+    var tr = { file: t.file, gain: t.gain || 1, el: el }; cur = tr;
+    var go = function () { var p = el.play(); if (p && p.then) p.then(function () { unlocked = true; fadeTo(tr, target(tr), 1.2); }, function () { waitGesture(); }); else fadeTo(tr, target(tr), 1.2); };
+    go();
+  }
+  function stopTrack(t, sec) { if (!t) return; fadeTo(t, 0, sec == null ? 0.6 : sec, function () { try { t.el.pause(); t.el.removeAttribute('src'); t.el.load(); } catch (e) {} }); }
+  // play({ file, gain }): Stück wechseln (gleiches Stück läuft einfach weiter)
+  function play(t) {
+    if (!t || !t.file) return;
+    want = t;
+    if (cur && cur.file === t.file) { cur.gain = t.gain || 1; apply(0.6); return; }
+    stopTrack(cur, 0.8); cur = null; start(t);
+  }
+  function stop(sec) { want = null; stopTrack(cur, sec); cur = null; }
+  // kurz leiser (z. B. Sieg-Jingle): Anteil k (0..1) für sec Sekunden
+  var duckT = 0;
+  function duck(k, sec) { duckK = k == null ? 0.35 : k; apply(0.25); clearTimeout(duckT); duckT = setTimeout(function () { duckK = 1; apply(1.0); }, (sec || 2.5) * 1000); }
+  // gedämpft (z. B. Pause): dim(true) / dim(false)
+  function dim(on) { dimK = on ? 0.4 : 1; apply(0.4); }
+  // Autoplay-Sperre: beim ersten Tippen nochmal versuchen
+  var waiting = false;
+  function waitGesture() {
+    if (waiting || !root.addEventListener) return; waiting = true;
+    var f = function () { waiting = false; ['pointerdown', 'keydown', 'touchend'].forEach(function (n) { root.removeEventListener(n, f, true); });
+      if (cur) { var t = cur; var p = t.el.play(); if (p && p.then) p.then(function () { unlocked = true; fadeTo(t, target(t), 1.2); }, function () {}); } };
+    ['pointerdown', 'keydown', 'touchend'].forEach(function (n) { root.addEventListener(n, f, true); });
+  }
+  if (root.document && root.addEventListener) {
+    root.document.addEventListener('visibilitychange', function () {
+      hidden = root.document.hidden;
+      if (!cur) { if (!hidden && want) start(want); return; }
+      if (hidden) { try { cur.el.pause(); } catch (e) {} cur.el.volume = 0; }
+      else { var t = cur, p = t.el.play(); if (p && p.then) p.then(function () { fadeTo(t, target(t), 1.0); }, function () { waitGesture(); }); }
+    });
+    root.addEventListener('pagehide', function () { if (cur) try { cur.el.pause(); } catch (e) {} });
+  }
+  function setBase(b) { base = b; }
+  function state() { return { file: cur && cur.file, vol: cur ? cur.el.volume : 0, target: cur ? target(cur) : 0, playing: !!(cur && !cur.el.paused), unlocked: unlocked, settings: settings() }; }
+
+  root.FlauschiMusik = { V: V, LVL: LVL, settings: settings, set: setSettings, play: play, stop: stop, duck: duck, dim: dim, base: setBase, state: state };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>/* Flauschi Land · Spiellogik ohne Grafik (läuft im Browser und in Node für die Tests).
@@ -3549,6 +3641,13 @@ const save = () => FL.save.store(localStorage, SV);
 /* Zurück: seit v0.7.0 immer ins Gesamtmenü (dort liegen alle Fächer, Laden und Figurenwahl). SV.from bleibt im Spielstand, wird aber nicht mehr gebraucht. */
 const BACK = { name: 'Menü', url: MN.homeURL('flauschi-land') };
 const konto = () => FK.read();
+/* Hintergrundmusik (shared/musik.js, gemeinsam mit dem Gesamtmenü): Weltkarte = Menü-Stück, je Land ein eigenes Stück.
+   Leiser als die Spieltöne, kurz leiser beim Sieg-Jingle, gedämpft in der Pause. Einstellung im Konto (set.music), gilt auch im Menü. */
+const MU = window.FlauschiMusik || null, MUS = (window.FLMETA && window.FLMETA.music) || {};
+const musicOn = () => !!(MU && MU.settings().on);
+const playMusic = id => { if (MU && MUS[id]) MU.play(MUS[id]); };
+const landMusic = n => playMusic(MUS['land' + String(n).padStart(2, '0')] ? 'land' + String(n).padStart(2, '0') : 'karte');
+function musBtn() { const b = $('#mMus'); if (b) { b.textContent = musicOn() ? '🎵' : '🔇'; b.classList.toggle('off', !musicOn()); } }
 const today = () => FK.today();
 const TEST = () => !!(SV.set && SV.set.test);
 FK.persist();
@@ -3654,6 +3753,7 @@ function whoPicker() {
 /* ---------- Weltkarte ---------- */
 let MAP = null, CUR = 1;
 function openMap() {
+  playMusic('karte'); if (MU) MU.dim(false); musBtn();
   show('map'); purse();
   const k = konto(), host = $('#map .stage3d'); host.querySelector('.labs').innerHTML = '';
   const top = TEST() ? 12 : SV.unlocked;
@@ -3730,6 +3830,7 @@ function startLevel(n, from) {
   show('game');
   const k = konto(), L = FL.LEVELS[n], st = FL.placeAt(FL.newRun(L), from), host = $('#game .stage3d');
   G = { n, st, test: TEST(), acc: 0, view: null, paused: false, over: false, said: {}, fps: { n: 0, t: 0 } };
+  landMusic(n); if (MU) MU.dim(false);
   $('#gCount svg').innerHTML = ICON[L.theme] || ICON.kirsch; lastHud = '';
   hud();
   G.view = FL3D.level(host, { st, char: k.char || 'alpaka', wear: k.wear, tick });
@@ -3756,6 +3857,7 @@ function tick(dt) {
 }
 function onEv(e) {
   if (SND[e.type]) SND[e.type]();
+  if (MU && (e.type === 'done' || e.type === 'free')) MU.duck(0.3, 3.2); // Jingle soll man hören
   if (G.view) G.view.fx(e);
   const L = G.st.L;
   if (e.type === 'arena' && !G.said.boss) { G.said.boss = 1; say(L.text.boss, 4); }
@@ -3814,6 +3916,7 @@ function parents() {
     <p class="small-note">Konto jetzt: ${k.tix} 🎟, ${k.stars} ⭐. Figur: ${esc(CHAR_NAMES[k.char] || '–')}${k.name ? ', Name: ' + esc(k.name) : ''}.</p>
     <h3>Level testen</h3>${TEST() ? `<p>Testmodus ist <b>an</b>: alle fertigen Länder ohne Ticket, Einstieg auch am Tor oder beim Endgegner. Der Spielstand des Kindes bleibt unverändert.</p><div class="row"><button class="btn b2" data-act="testoff">Testmodus aus</button></div>`
       : `<p class="small-note">Mit Passwort: alle Länder ohne Ticket testen.</p><input class="name" id="pwI" type="password" autocomplete="off" placeholder="Passwort"><div class="row"><button class="btn b2" data-act="teston">Testmodus an</button></div><p class="small-note" id="pwMsg"></p>`}
+    ${MU ? `<h3>Musik</h3><div class="row">${[['aus', 'Aus'], ['leise', 'Leise'], ['mittel', 'Mittel'], ['laut', 'Laut']].map(([v, t]) => { const ms = MU.settings(), on = v === 'aus' ? !ms.on : ms.on && ms.lvl === v; return `<button class="btn ${on ? '' : 'b2'}" data-act="mlvl" data-v="${v}">${t}</button>`; }).join('')}</div><p class="small-note">Die Musik ist immer leiser als die Spieltöne. Die Einstellung gilt auch im Menü.</p>` : ''}
     <h3>Vollbild</h3><p class="small-note">Auf dem Tablet geht das Spiel beim ersten Tippen in den Vollbildmodus.</p><div class="row"><button class="btn b2" data-act="fullset">Vollbild: ${(SV.set.full || 'auto') === 'off' ? 'aus' : 'automatisch'}</button></div>
     <div class="row"><button class="btn b2" data-act="who">Figur und Name ändern (im Menü)</button><button class="btn" data-act="close">Fertig</button></div>`);
 }
@@ -3837,8 +3940,10 @@ document.addEventListener('click', e => {
   else if (a === 'testoff') { delete SV.set.test; save(); closeModal(); openMap(); toast('Testmodus aus'); }
   else if (a === 'revive') { closeModal(); FL.revive(G.st); G.over = false; say('Weiter geht es!', 1.5); }
   else if (a === 'tomap') leaveGame();
-  else if (a === 'pause' && G && !G.over) { G.paused = true; modal(`<h2>Pause</h2><div class="row"><button class="btn b2" data-act="quit">Zur Karte</button><button class="btn" data-act="resume">Weiter</button></div><p class="small-note">Zur Karte beendet das Level (das Ticket ist dann verbraucht).</p>`); }
-  else if (a === 'resume') { G.paused = false; closeModal(); }
+  else if (a === 'pause' && G && !G.over) { G.paused = true; if (MU) MU.dim(true); modal(`<h2>Pause</h2><div class="row"><button class="btn b2" data-act="quit">Zur Karte</button><button class="btn b2" data-act="music">${musicOn() ? '🎵 Musik aus' : '🔇 Musik an'}</button><button class="btn" data-act="resume">Weiter</button></div><p class="small-note">Zur Karte beendet das Level (das Ticket ist dann verbraucht).</p>`); }
+  else if (a === 'resume') { G.paused = false; closeModal(); if (MU) MU.dim(false); }
+  else if (a === 'music' && MU) { const on = !MU.settings().on; MU.set({ on }); if (on) { if (G) landMusic(G.n); else playMusic('karte'); if (G && G.paused) MU.dim(true); } musBtn(); if (G && G.paused) b.textContent = on ? '🎵 Musik aus' : '🔇 Musik an'; else toast(on ? 'Musik an' : 'Musik aus'); }
+  else if (a === 'mlvl' && MU) { const v = b.dataset.v; MU.set(v === 'aus' ? { on: false } : { on: true, lvl: v }); if (v !== 'aus') playMusic('karte'); musBtn(); parents(); }
   else if (a === 'quit') { if (G && !G.test) { FL.save.addFruit(SV, G.n, G.st.got); save(); } leaveGame(); }
   else if (a === 'parents') parentsGate();
   else if (a === 'gate') { if (b.dataset.v === b.dataset.ok) parents(); else { closeModal(); toast('Das war nicht richtig.'); } }
