@@ -136,7 +136,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   <section id="map" class="scr">
     <div class="stage3d"><div class="labs"></div></div>
     <header class="bar">
-      <a class="small back" id="mBack" href="#" data-act="back">◀ Lernen</a>
+      <a class="small back" id="mBack" href="../flauschi/?from=flauschi-land">◀ Menü</a>
       <h1 class="ttl">Flauschi Land <span class="testb" id="mTest" style="display:none">TEST</span></h1>
       <div class="purse"><span class="tix" id="mTix">🎟 0</span><span class="stars" id="mStars">⭐ 0</span></div>
       <button class="small" data-act="parents" aria-label="Eltern">Eltern</button>
@@ -170,7 +170,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 
   <div id="modal" class="modal"><div class="card" id="mCard"></div></div>
 </div>
-<script>window.FLMETA = {"version":"0.6.0","built":"02.12.2026 19:01","credits":[["Idee, Konzept, Architektur, Projektleitung und Tests","M.G."],["Programmiert von","KI Claude Opus 5.5 (Anthropic)"]],"note":"Gemeinsames Belohnungsspiel der Flauschi-Lernapps. Tickets kommen aus den Lernapps (Flauschi-Konto auf diesem Gerät). Alle Figuren und Monster selbst gestaltet; Bäume, Blumen und Steine in 3D aus den freien Kenney-Paketen (CC0, kenney.nl), 3D mit three.js (MIT). Keine Daten nach außen, keine Werbung, keine Käufe."};</script>
+<script>window.FLMETA = {"version":"0.7.0","built":"02.12.2026 21:52","credits":[["Idee, Konzept, Architektur, Projektleitung und Tests","M.G."],["Programmiert von","KI Claude Opus 5.5 (Anthropic)"]],"note":"Gemeinsames Belohnungsspiel der Flauschi-Lernapps. Tickets kommen aus den Lernapps (Flauschi-Konto auf diesem Gerät). Alle Figuren und Monster selbst gestaltet; Bäume, Blumen und Steine in 3D aus den freien Kenney-Paketen (CC0, kenney.nl), 3D mit three.js (MIT). Keine Daten nach außen, keine Werbung, keine Käufe."};</script>
 <script>/* Flauschi-Konto v1 – gemeinsames Punktekonto aller Flauschi-Lernapps (Klarinette, Englisch, Mathe, …).
    Vertrag: docs/FLAUSCHI_KONTO.md. Diese Datei wird in jede Lern-App unverändert kopiert (Prüfsumme vergleichen).
    Funktioniert nur, wenn alle Apps unter derselben Herkunft laufen: https://jaibai5.github.io/<app>/
@@ -235,6 +235,45 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   function persist() { try { if (root.navigator && navigator.storage && navigator.storage.persist) return navigator.storage.persist(); } catch (e) {} return Promise.resolve(false); }
 
   root.FlauschiKonto = { KEY: KEY, V: V, read: read, earn: earn, spend: spend, setProfile: setProfile, week: week, onChange: onChange, persist: persist, today: today };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>/* Flauschi-Menü v1 – Verbindung zwischen dem Gesamtmenü (Start, jaibai5.github.io/flauschi/) und allen Flauschi-Apps.
+   Vertrag: docs/FLAUSCHI_MENUE.md. Quelle: Start/shared/menue.js. Jede App kopiert die Datei unverändert (Prüfsumme vergleichen).
+   Keine Daten, kein Netz: nur Adressen, Fachfarben und kleine Helfer. Figur und Name liegen im Flauschi-Konto (konto.js).
+   - FlauschiMenue.APPS        Fächer und Spiele mit Adresse, Fachfarbe und Himmel (Reihenfolge = Reihenfolge im Menü)
+   - FlauschiMenue.guard(id)   beim Start einer App aufrufen: fehlt Figur oder Name, geht es ins Menü zur Figurenwahl (true = Weiterleitung läuft)
+   - FlauschiMenue.home(id)    zurück ins Menü (z. B. Knopf „Menü“), id = eigener App-Name
+   - FlauschiMenue.pickURL(id) Adresse „Figur und Name ändern“ im Menü, danach zurück in die App */
+(function (root) {
+  'use strict';
+  var V = 1, MENU = '../flauschi/';
+  // id = App-Name im Konto (earn), url relativ (alle Seiten liegen unter jaibai5.github.io/)
+  // color = Fachfarbe (Knöpfe, Kopfzeile), dark = Schrift auf hellem Grund, sky = Himmel oben/unten in dieser Farbe
+  var APPS = [
+    { id: 'klarinette', name: 'Klarinette', url: '../flauschi-klarinette/', kind: 'lernen', color: '#ff4f8b', dark: '#b8195a', sky: ['#ff9cc2', '#ffe6f0'] },
+    { id: 'englisch', name: 'Englisch', url: '../flauschi-englisch/', kind: 'lernen', color: '#7b5cff', dark: '#4b2fc4', sky: ['#a996ff', '#ece7ff'] },
+    { id: 'mathe', name: 'Mathe', url: '../flauschi-mathe/', kind: 'lernen', color: '#12b3a3', dark: '#0a7a6f', sky: ['#62d9cb', '#dcf8f3'] },
+    { id: 'flauschi-land', name: 'Flauschi Land', url: '../flauschi-land/', kind: 'spielen', color: '#ffa424', dark: '#b8650a', sky: ['#ffcd6a', '#fff4d9'] }
+  ];
+  var HOME = { id: 'menue', name: 'Menü', color: '#3fa9f5', dark: '#1d6fae', sky: ['#7fd0ff', '#e3f6ff'] };
+
+  function loc() { return root.location || { protocol: 'file:', search: '', href: '' }; }
+  function web() { return /^https?:$/.test(loc().protocol); }
+  function app(id) { for (var i = 0; i < APPS.length; i++) if (APPS[i].id === id) return APPS[i]; return id === HOME.id ? HOME : null; }
+  function q(id) { return app(id) ? '?from=' + encodeURIComponent(id) : ''; }
+  function homeURL(from) { return MENU + q(from); }
+  function pickURL(from) { return MENU + '?wer=1' + (app(from) ? '&from=' + encodeURIComponent(from) : ''); }
+  function appURL(id) { var a = app(id); return a && a.url ? a.url + '?from=menue' : MENU; }
+  // Herkunft aus der Adresse (?from=mathe), sonst null
+  function from() { var m = /[?&]from=([a-z0-9-]+)/.exec(loc().search || ''); return m && app(m[1]) ? m[1] : null; }
+  function konto() { try { return root.FlauschiKonto ? root.FlauschiKonto.read() : null; } catch (e) { return null; } }
+  // Figur und Name fehlen? (ohne Konto: nein, dann läuft die App wie bisher)
+  function needsProfile(k) { k = k || konto(); return !!(k && (!k.char || !String(k.name || '').trim())); }
+  function go(url, replace) { var l = loc(); if (replace && l.replace) l.replace(url); else l.href = url; }
+  function home(fromId) { go(homeURL(fromId)); }
+  function guard(id) { if (!web() || !needsProfile()) return false; go(pickURL(id), true); return true; }
+
+  root.FlauschiMenue = { V: V, MENU: MENU, APPS: APPS, HOME: HOME, app: app, web: web, from: from, homeURL: homeURL, pickURL: pickURL, appURL: appURL, needsProfile: needsProfile, home: home, guard: guard };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>/* Flauschi Land · Spiellogik ohne Grafik (läuft im Browser und in Node für die Tests).
@@ -3502,18 +3541,13 @@ const SIM = Q.get('sim') === '1', SPEED = Math.max(1, Math.min(8, +Q.get('speed'
 const FK = window.FlauschiKonto, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const CHAR_NAMES = { alpaka: 'Flauschi', dino: 'Rex', fuchs: 'Finn', robo: 'Robo' };
-// Lernapps (gleiche Herkunft jaibai5.github.io, darum relative Adressen)
-const APPS = [{ id: 'klarinette', name: 'Klarinette', url: '../flauschi-klarinette/' }, { id: 'englisch', name: 'Englisch', url: '../flauschi-englisch/' }, { id: 'mathe', name: 'Mathe', url: '../flauschi-mathe/', later: true }];
+// Lernapps (gleiche Herkunft jaibai5.github.io, darum relative Adressen). Liste und Menü-Adresse aus dem Gesamtmenü (vendor: shared/menue.js).
+const MN = window.FlauschiMenue;
+const APPS = MN.APPS.filter(a => a.kind === 'lernen');
 let SV = FL.save.load(localStorage);
 const save = () => FL.save.store(localStorage, SV);
-/* Zurück zur Lernapp (Wunsch 25.11.): genau die App, aus der das Kind kam.
-   Erkennung: ?from=klarinette (Link aus der Lernapp), sonst die vorherige Seite (gleiche Herkunft), sonst die zuletzt bekannte. */
-const FROM = (() => {
-  const ids = APPS.map(a => a.id); let f = String(Q.get('from') || '').toLowerCase();
-  if (!ids.includes(f)) { try { const r = document.referrer ? new URL(document.referrer) : null; if (r && r.origin === location.origin) { const a = APPS.find(a => r.pathname.indexOf('/flauschi-' + a.id + '/') >= 0); if (a) f = a.id; } } catch (e) {} }
-  if (ids.includes(f) && SV.from !== f) { SV.from = f; save(); }
-  return APPS.find(a => a.id === SV.from) || null;
-})();
+/* Zurück: seit v0.7.0 immer ins Gesamtmenü (dort liegen alle Fächer, Laden und Figurenwahl). SV.from bleibt im Spielstand, wird aber nicht mehr gebraucht. */
+const BACK = { name: 'Menü', url: MN.homeURL('flauschi-land') };
 const konto = () => FK.read();
 const today = () => FK.today();
 const TEST = () => !!(SV.set && SV.set.test);
@@ -3590,6 +3624,8 @@ FK.onChange(() => { purse(); if (MAP) updateGo(); });
 
 /* ---------- Start ---------- */
 async function boot() {
+  // Figur und Name wählt das Kind im Gesamtmenü; fehlen sie, dorthin (kommt danach hierher zurück)
+  if (MN.guard('flauschi-land')) return;
   const ok = await K3D.ready;
   if (!ok) {
     // k3d.js (aus Klarinette) übernimmt dort „Grafik: einfach“; Flauschi Land gibt es nur in 3D -> Knopf zum Erzwingen
@@ -3602,7 +3638,7 @@ async function boot() {
   if (!k.char) whoPicker(); else openMap();
 }
 
-// Figur und Name wählen (beim ersten Start, wenn das Konto noch keine Figur hat)
+// Figur und Name wählen: nur noch als Notlösung ohne Gesamtmenü (Datei ohne http); sonst wählt das Kind im Menü
 function whoPicker() {
   const k = konto(); let sel = k.char || 'alpaka';
   openMap();
@@ -3627,7 +3663,7 @@ function openMap() {
     const r = SV.lv[w.n], open = w.n <= top, cr = r ? r.crowns : 0;
     return { n: w.n, open, done: !!(r && r.done), cup: shopSV().own.includes(w.n + ':cup'), html: `${w.n}. ${esc(w.name)}<small>${open ? (cr ? '👑'.repeat(cr) : w.ready ? 'neu' : 'bald') : 'zu'}</small>` };
   });
-  const bk = $('#mBack'); bk.textContent = '◀ ' + (FROM ? FROM.name : 'Lernen'); bk.href = FROM ? FROM.url : '#';
+  const bk = $('#mBack'); bk.textContent = '◀ ' + BACK.name; bk.href = BACK.url;
   MAP = FL3D.map(host, { list, cur: CUR, char: k.char || 'alpaka', wear: k.wear, onArrive: (n, blocked) => { CUR = n; SV.cur = n; save(); updateGo(); if (blocked) toast('Erst ' + FL.WORLDS[n - 1].name + ' schaffen!'); } });
   updateGo();
 }
@@ -3642,7 +3678,7 @@ function tryStart(n) {
   if (r.why === 'soon') return toast(w.name + ' kommt bald!');
   if (r.why === 'locked') return toast('Noch zu.');
   if (r.why === 'limit') return modal(`<h2>Für heute ist Schluss</h2><p>Du hast heute schon ${r.used} Mal gespielt. Morgen geht es weiter!</p><div class="row"><button class="btn" data-act="close">Okay</button></div>`);
-  if (r.why === 'tix') return modal(`<h2>Kein Ticket mehr</h2><p>Tickets bekommst du beim Üben:</p><div class="row">${APPS.filter(a => !a.later).map(a => `<a class="btn b2" href="${a.url}">${a.name}</a>`).join('')}</div><div class="row"><button class="btn" data-act="close">Okay</button></div>`);
+  if (r.why === 'tix') return modal(`<h2>Kein Ticket mehr</h2><p>Tickets bekommst du beim Üben in ${APPS.map(a => esc(a.name)).join(', ').replace(/, ([^,]*)$/, ' und $1')}.</p><div class="row"><a class="btn b2" href="${esc(BACK.url)}">◀ Zum Menü</a><button class="btn" data-act="close">Okay</button></div>`);
   const L = FL.LEVELS[n];
   if (r.test) {
     const pts = [['start', 'Anfang']].concat((L.gates || []).map((g, i) => ['gate' + i, 'Tor ' + (i + 1)]), L.boss ? [['boss', 'Endgegner']] : []);
@@ -3685,9 +3721,6 @@ function buy(id) {
   else if (r.why === 'fruit') toast('Dir fehlen noch ' + r.need + ' ' + FL.WORLDS[n - 1].item + '.');
 }
 function shopClose() { closeModal(); if (SHOP_CUP && MAP) { SHOP_CUP = false; openMap(); } else if (MAP) updateGo(); }
-function backChooser() {
-  modal(`<h2>Zum Lernen</h2><p>Wohin möchtest du?</p><div class="row">${APPS.filter(a => !a.later).map(a => `<a class="btn b2" href="${a.url}">${a.name}</a>`).join('')}</div><div class="row"><button class="btn" data-act="close">Zurück</button></div>`);
-}
 
 /* ---------- Spiel ---------- */
 const KEYS = { l: false, r: false, jp: false };
@@ -3782,7 +3815,7 @@ function parents() {
     <h3>Level testen</h3>${TEST() ? `<p>Testmodus ist <b>an</b>: alle fertigen Länder ohne Ticket, Einstieg auch am Tor oder beim Endgegner. Der Spielstand des Kindes bleibt unverändert.</p><div class="row"><button class="btn b2" data-act="testoff">Testmodus aus</button></div>`
       : `<p class="small-note">Mit Passwort: alle Länder ohne Ticket testen.</p><input class="name" id="pwI" type="password" autocomplete="off" placeholder="Passwort"><div class="row"><button class="btn b2" data-act="teston">Testmodus an</button></div><p class="small-note" id="pwMsg"></p>`}
     <h3>Vollbild</h3><p class="small-note">Auf dem Tablet geht das Spiel beim ersten Tippen in den Vollbildmodus.</p><div class="row"><button class="btn b2" data-act="fullset">Vollbild: ${(SV.set.full || 'auto') === 'off' ? 'aus' : 'automatisch'}</button></div>
-    <div class="row"><button class="btn b2" data-act="who">Figur ändern</button><button class="btn" data-act="close">Fertig</button></div>`);
+    <div class="row"><button class="btn b2" data-act="who">Figur und Name ändern (im Menü)</button><button class="btn" data-act="close">Fertig</button></div>`);
 }
 function about() {
   const M = window.FLMETA;
@@ -3810,9 +3843,8 @@ document.addEventListener('click', e => {
   else if (a === 'parents') parentsGate();
   else if (a === 'gate') { if (b.dataset.v === b.dataset.ok) parents(); else { closeModal(); toast('Das war nicht richtig.'); } }
   else if (a === 'fullset') { SV.set.full = (SV.set.full || 'auto') === 'off' ? 'auto' : 'off'; save(); b.textContent = 'Vollbild: ' + (SV.set.full === 'off' ? 'aus' : 'automatisch'); if (SV.set.full === 'off' && (document.fullscreenElement || document.webkitFullscreenElement)) (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
-  else if (a === 'who') { closeModal(); whoPicker(); }
+  else if (a === 'who') { closeModal(); if (MN.web()) location.href = MN.pickURL('flauschi-land'); else whoPicker(); }
   else if (a === 'about') about();
-  else if (a === 'back') { if (!FROM) { e.preventDefault(); backChooser(); } }
   else if (a === 'shop' && MAP && !MAP.walking) { SHOP_N = 0; shop(); }
   else if (a === 'shopn') shop(+b.dataset.n);
   else if (a === 'buy') buy(b.dataset.id);
