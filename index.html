@@ -172,7 +172,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 
   <div id="modal" class="modal"><div class="card" id="mCard"></div></div>
 </div>
-<script>window.FLMETA = {"version":"0.8.0","built":"02.12.2026 23:02","music":{"karte":{"file":"karte-fc7828cf.mp3","gain":0.861},"land01":{"file":"land01-e10fb3f8.mp3","gain":0.9},"land02":{"file":"land02-e33e2b30.mp3","gain":0.875},"land03":{"file":"land03-4fd0366a.mp3","gain":1},"land04":{"file":"land04-d03ee79c.mp3","gain":0.794},"land05":{"file":"land05-05b25c89.mp3","gain":0.898},"land06":{"file":"land06-c33e8611.mp3","gain":0.827},"land07":{"file":"land07-19d6afd0.mp3","gain":0.89},"land08":{"file":"land08-82e89605.mp3","gain":0.99},"land09":{"file":"land09-2a0d0b00.mp3","gain":0.948}},"credits":[["Idee, Konzept, Architektur, Projektleitung und Tests","M.G."],["Programmiert von","KI Claude Opus 5.5 (Anthropic)"]],"note":"Gemeinsames Belohnungsspiel der Flauschi-Lernapps. Tickets kommen aus den Lernapps (Flauschi-Konto auf diesem Gerät). Alle Figuren und Monster selbst gestaltet; Bäume, Blumen und Steine in 3D aus den freien Kenney-Paketen (CC0, kenney.nl), 3D mit three.js (MIT). Keine Daten nach außen, keine Werbung, keine Käufe."};</script>
+<script>window.FLMETA = {"version":"0.9.0","built":"03.12.2026 20:49","music":{"karte":{"file":"karte-fc7828cf.mp3","gain":0.861},"land01":{"file":"land01-e10fb3f8.mp3","gain":0.9},"land02":{"file":"land02-e33e2b30.mp3","gain":0.875},"land03":{"file":"land03-4fd0366a.mp3","gain":1},"land04":{"file":"land04-d03ee79c.mp3","gain":0.794},"land05":{"file":"land05-05b25c89.mp3","gain":0.898},"land06":{"file":"land06-c33e8611.mp3","gain":0.827},"land07":{"file":"land07-19d6afd0.mp3","gain":0.89},"land08":{"file":"land08-82e89605.mp3","gain":0.99},"land09":{"file":"land09-2a0d0b00.mp3","gain":0.948},"boss":{"file":"boss-7ca8d0a3.mp3","gain":1}},"credits":[["Idee, Konzept, Architektur, Projektleitung und Tests","M.G."],["Programmiert von","KI Claude Opus 5.5 (Anthropic)"]],"note":"Gemeinsames Belohnungsspiel der Flauschi-Lernapps. Tickets kommen aus den Lernapps (Flauschi-Konto auf diesem Gerät). Alle Figuren und Monster selbst gestaltet; Bäume, Blumen und Steine in 3D aus den freien Kenney-Paketen (CC0, kenney.nl), 3D mit three.js (MIT). Keine Daten nach außen, keine Werbung, keine Käufe."};</script>
 <script>/* Flauschi-Konto v1 – gemeinsames Punktekonto aller Flauschi-Lernapps (Klarinette, Englisch, Mathe, …).
    Vertrag: docs/FLAUSCHI_KONTO.md. Diese Datei wird in jede Lern-App unverändert kopiert (Prüfsumme vergleichen).
    Funktioniert nur, wenn alle Apps unter derselben Herkunft laufen: https://jaibai5.github.io/<app>/
@@ -239,7 +239,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   root.FlauschiKonto = { KEY: KEY, V: V, read: read, earn: earn, spend: spend, setProfile: setProfile, week: week, onChange: onChange, persist: persist, today: today };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script>/* Flauschi-Menü v1 – Verbindung zwischen dem Gesamtmenü (Start, jaibai5.github.io/flauschi/) und allen Flauschi-Apps.
+<script>/* Flauschi-Menü v2 – Verbindung zwischen dem Gesamtmenü (Start, jaibai5.github.io/flauschi/) und allen Flauschi-Apps.
    Vertrag: docs/FLAUSCHI_MENUE.md. Quelle: Start/shared/menue.js. Jede App kopiert die Datei unverändert (Prüfsumme vergleichen).
    Keine Daten, kein Netz: nur Adressen, Fachfarben und kleine Helfer. Figur und Name liegen im Flauschi-Konto (konto.js).
    - FlauschiMenue.APPS        Fächer und Spiele mit Adresse, Fachfarbe und Himmel (Reihenfolge = Reihenfolge im Menü)
@@ -248,14 +248,16 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
    - FlauschiMenue.pickURL(id) Adresse „Figur und Name ändern“ im Menü, danach zurück in die App */
 (function (root) {
   'use strict';
-  var V = 1, MENU = '../flauschi/';
+  var V = 2, MENU = '../flauschi/';
   // id = App-Name im Konto (earn), url relativ (alle Seiten liegen unter jaibai5.github.io/)
   // color = Fachfarbe (Knöpfe, Kopfzeile), dark = Schrift auf hellem Grund, sky = Himmel oben/unten in dieser Farbe
   var APPS = [
     { id: 'klarinette', name: 'Klarinette', url: '../flauschi-klarinette/', kind: 'lernen', color: '#ff4f8b', dark: '#b8195a', sky: ['#ff9cc2', '#ffe6f0'] },
     { id: 'englisch', name: 'Englisch', url: '../flauschi-englisch/', kind: 'lernen', color: '#7b5cff', dark: '#4b2fc4', sky: ['#a996ff', '#ece7ff'] },
     { id: 'mathe', name: 'Mathe', url: '../flauschi-mathe/', kind: 'lernen', color: '#12b3a3', dark: '#0a7a6f', sky: ['#62d9cb', '#dcf8f3'] },
-    { id: 'flauschi-land', name: 'Flauschi Land', url: '../flauschi-land/', kind: 'spielen', color: '#ffa424', dark: '#b8650a', sky: ['#ffcd6a', '#fff4d9'] }
+    { id: 'flauschi-land', name: 'Flauschi Land', url: '../flauschi-land/', kind: 'spielen', color: '#ffa424', dark: '#b8650a', sky: ['#ffcd6a', '#fff4d9'] },
+    // v2: Musik-Garten (Lieder hören, tanzen; verdient nichts)
+    { id: 'musik', name: 'Musik', url: '../flauschi-musik/', kind: 'musik', color: '#9bd43a', dark: '#4f8a12', sky: ['#c3ec84', '#f4fde6'] }
   ];
   var HOME = { id: 'menue', name: 'Menü', color: '#3fa9f5', dark: '#1d6fae', sky: ['#7fd0ff', '#e3f6ff'] };
 
@@ -3647,6 +3649,9 @@ const MU = window.FlauschiMusik || null, MUS = (window.FLMETA && window.FLMETA.m
 const musicOn = () => !!(MU && MU.settings().on);
 const playMusic = id => { if (MU && MUS[id]) MU.play(MUS[id]); };
 const landMusic = n => playMusic(MUS['land' + String(n).padStart(2, '0')] ? 'land' + String(n).padStart(2, '0') : 'karte');
+// Endgegner-Lied (id boss) in allen Ländern, solange die Arena läuft und er nicht besiegt ist; sonst das Land-Lied
+const bossFight = () => !!(G && G.st.arena && G.st.boss && G.st.boss.state !== 'free');
+const gameMusic = () => { if (bossFight() && MUS.boss) playMusic('boss'); else landMusic(G.n); };
 function musBtn() { const b = $('#mMus'); if (b) { b.textContent = musicOn() ? '🎵' : '🔇'; b.classList.toggle('off', !musicOn()); } }
 const today = () => FK.today();
 const TEST = () => !!(SV.set && SV.set.test);
@@ -3860,6 +3865,7 @@ function onEv(e) {
   if (MU && (e.type === 'done' || e.type === 'free')) MU.duck(0.3, 3.2); // Jingle soll man hören
   if (G.view) G.view.fx(e);
   const L = G.st.L;
+  if (e.type === 'arena' || e.type === 'free' || e.type === 'revive') gameMusic();
   if (e.type === 'arena' && !G.said.boss) { G.said.boss = 1; say(L.text.boss, 4); }
   if (e.type === 'tired' && !G.said.tired) { G.said.tired = 1; say('Jetzt! Spring auf den Kopf!', 2.2); }
   if (e.type === 'boing' && !G.said.boing) { G.said.boing = 1; say('Warte, bis der Kopf leuchtet!', 2.2); }
@@ -3942,7 +3948,7 @@ document.addEventListener('click', e => {
   else if (a === 'tomap') leaveGame();
   else if (a === 'pause' && G && !G.over) { G.paused = true; if (MU) MU.dim(true); modal(`<h2>Pause</h2><div class="row"><button class="btn b2" data-act="quit">Zur Karte</button><button class="btn b2" data-act="music">${musicOn() ? '🎵 Musik aus' : '🔇 Musik an'}</button><button class="btn" data-act="resume">Weiter</button></div><p class="small-note">Zur Karte beendet das Level (das Ticket ist dann verbraucht).</p>`); }
   else if (a === 'resume') { G.paused = false; closeModal(); if (MU) MU.dim(false); }
-  else if (a === 'music' && MU) { const on = !MU.settings().on; MU.set({ on }); if (on) { if (G) landMusic(G.n); else playMusic('karte'); if (G && G.paused) MU.dim(true); } musBtn(); if (G && G.paused) b.textContent = on ? '🎵 Musik aus' : '🔇 Musik an'; else toast(on ? 'Musik an' : 'Musik aus'); }
+  else if (a === 'music' && MU) { const on = !MU.settings().on; MU.set({ on }); if (on) { if (G) gameMusic(); else playMusic('karte'); if (G && G.paused) MU.dim(true); } musBtn(); if (G && G.paused) b.textContent = on ? '🎵 Musik aus' : '🔇 Musik an'; else toast(on ? 'Musik an' : 'Musik aus'); }
   else if (a === 'mlvl' && MU) { const v = b.dataset.v; MU.set(v === 'aus' ? { on: false } : { on: true, lvl: v }); if (v !== 'aus') playMusic('karte'); musBtn(); parents(); }
   else if (a === 'quit') { if (G && !G.test) { FL.save.addFruit(SV, G.n, G.st.got); save(); } leaveGame(); }
   else if (a === 'parents') parentsGate();
