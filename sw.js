@@ -6,7 +6,7 @@
    - Musik (musik/*.mp3): eigener Speicher SW.mcache (flm-…, überlebt Versionswechsel), siehe music().
    Der Spielstand liegt in localStorage und wird hier nie angefasst. */
 'use strict';
-const SW = {"version":"0.10.0","cache":"fl-0.10.0-004448be1e","core":["./","index.html","manifest.webmanifest","icons/icon.svg","icons/icon-192.png","icons/icon-512.png","assets/welt.bin","vendor/three-0.187.0/three.module.js","vendor/three-0.187.0/three.core.js"],"extra":[],"music":["musik/karte-fc7828cf.mp3","musik/land01-e10fb3f8.mp3","musik/land02-e33e2b30.mp3","musik/land03-4fd0366a.mp3","musik/land04-d03ee79c.mp3","musik/land05-05b25c89.mp3","musik/land06-c33e8611.mp3","musik/land07-19d6afd0.mp3","musik/land08-82e89605.mp3","musik/land09-2a0d0b00.mp3","musik/boss-7ca8d0a3.mp3"],"mcache":"flm-musik-v1"};
+const SW = {"version":"0.11.0","cache":"fl-0.11.0-6e674d7374","core":["./","index.html","manifest.webmanifest","icons/icon.svg","icons/icon-192.png","icons/icon-512.png","assets/welt.bin","vendor/three-0.187.0/three.module.js","vendor/three-0.187.0/three.core.js"],"extra":[],"music":["musik/karte-fc7828cf.mp3","musik/land01-e10fb3f8.mp3","musik/land02-e33e2b30.mp3","musik/land03-4fd0366a.mp3","musik/land04-d03ee79c.mp3","musik/land05-05b25c89.mp3","musik/land06-c33e8611.mp3","musik/land07-19d6afd0.mp3","musik/land08-82e89605.mp3","musik/land09-2a0d0b00.mp3","musik/boss-7ca8d0a3.mp3"],"mcache":"flm-musik-v1"};
 
 self.addEventListener('install', e => {
   // core muss vollständig ankommen; extra (große Bibliotheken) nur versuchen

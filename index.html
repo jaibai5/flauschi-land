@@ -176,7 +176,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 
   <div id="modal" class="modal"><div class="card" id="mCard"></div></div>
 </div>
-<script>window.FLMETA = {"version":"0.10.0","built":"03.12.2026 21:46","music":{"karte":{"file":"karte-fc7828cf.mp3","gain":0.861},"land01":{"file":"land01-e10fb3f8.mp3","gain":0.9},"land02":{"file":"land02-e33e2b30.mp3","gain":0.875},"land03":{"file":"land03-4fd0366a.mp3","gain":1},"land04":{"file":"land04-d03ee79c.mp3","gain":0.794},"land05":{"file":"land05-05b25c89.mp3","gain":0.898},"land06":{"file":"land06-c33e8611.mp3","gain":0.827},"land07":{"file":"land07-19d6afd0.mp3","gain":0.89},"land08":{"file":"land08-82e89605.mp3","gain":0.99},"land09":{"file":"land09-2a0d0b00.mp3","gain":0.948},"boss":{"file":"boss-7ca8d0a3.mp3","gain":1}},"credits":[["Idee, Konzept, Architektur, Projektleitung und Tests","M.G."],["Programmiert von","KI Claude Opus 5.5 (Anthropic)"]],"note":"Gemeinsames Belohnungsspiel der Flauschi-Lernapps. Tickets kommen aus den Lernapps (Flauschi-Konto auf diesem Gerät). Alle Figuren und Monster selbst gestaltet; Bäume, Blumen und Steine in 3D aus den freien Kenney-Paketen (CC0, kenney.nl), 3D mit three.js (MIT). Keine Daten nach außen, keine Werbung, keine Käufe."};</script>
+<script>window.FLMETA = {"version":"0.11.0","built":"05.12.2026 15:30","music":{"karte":{"file":"karte-fc7828cf.mp3","gain":0.861},"land01":{"file":"land01-e10fb3f8.mp3","gain":0.9},"land02":{"file":"land02-e33e2b30.mp3","gain":0.875},"land03":{"file":"land03-4fd0366a.mp3","gain":1},"land04":{"file":"land04-d03ee79c.mp3","gain":0.794},"land05":{"file":"land05-05b25c89.mp3","gain":0.898},"land06":{"file":"land06-c33e8611.mp3","gain":0.827},"land07":{"file":"land07-19d6afd0.mp3","gain":0.89},"land08":{"file":"land08-82e89605.mp3","gain":0.99},"land09":{"file":"land09-2a0d0b00.mp3","gain":0.948},"boss":{"file":"boss-7ca8d0a3.mp3","gain":1}},"credits":[["Idee, Konzept, Architektur, Projektleitung und Tests","M.G."],["Programmiert von","KI Claude Opus 5.5 (Anthropic)"]],"note":"Gemeinsames Belohnungsspiel der Flauschi-Lernapps. Tickets kommen aus den Lernapps (Flauschi-Konto auf diesem Gerät). Alle Figuren und Monster selbst gestaltet; Bäume, Blumen und Steine in 3D aus den freien Kenney-Paketen (CC0, kenney.nl), 3D mit three.js (MIT). Keine Daten nach außen, keine Werbung, keine Käufe."};</script>
 <script>/* Flauschi-Konto v1 – gemeinsames Punktekonto aller Flauschi-Lernapps (Klarinette, Englisch, Mathe, …).
    Vertrag: docs/FLAUSCHI_KONTO.md. Diese Datei wird in jede Lern-App unverändert kopiert (Prüfsumme vergleichen).
    Funktioniert nur, wenn alle Apps unter derselben Herkunft laufen: https://jaibai5.github.io/<app>/
@@ -437,6 +437,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 'use strict';
 const FL = root.FL = root.FL || {};
 const DT = 1 / 60;
+const toward = (v, tgt, mx) => v + Math.max(-mx, Math.min(mx, tgt - v));
 const P = FL.PHYS = { G: 32, JUMP: 12.5, JUMP2: 11, RUN: 5.2, ACC: 45, AIR: 30, FALL: -22, PW: 0.8, PH: 1.0, INV: 1.6, KNOCK: 0.3, HEARTS: 4, BOUNCE: 10, SUPER: 19, SPRING: 16.5,
   // ab Land 4/5: Seerose sinkt (Einheiten/s) und ist bei LILY_MAX unter Wasser; morscher Ast bricht nach CRACK s, wächst nach REGROW s nach; Schlamm bremst
   LILY_SINK: 0.3, LILY_RISE: 0.5, LILY_MAX: 0.5, CRACK: 0.7, REGROW: 3.2, MUD: 0.5,
@@ -449,7 +450,12 @@ const P = FL.PHYS = { G: 32, JUMP: 12.5, JUMP2: 11, RUN: 5.2, ACC: 45, AIR: 30, 
   // Feste Felsen L.rocks [x0, x1, unten, oben]: von keiner Seite durchlässig, oben kann man stehen.
   SWIM: 4.2, SW_ACC: 22, SW_G: 10, STROKE: 4.6, SW_FALL: -2.6, SW_BOUNCE: 5.5,
   // ab Land 9: Strömungen L.flow [x0, x1, unten, oben, vx, vy] schieben die Figur, Blasenschlote L.vents [x, Breite, Höhe] heben sie
-  VENT: 26, VENT_MAX: 6.5 };
+  VENT: 26, VENT_MAX: 6.5,
+  // ab Land 10: Eiszapfen L.icicles [x, oben, Länge, Boden] wackeln (ICE_WARN s), wenn die Figur darunter ist, fallen (ICE_G bis ICE_FALL) und wachsen nach ICE_BACK s nach.
+  // Luftlöcher L.holes [x0, x1] in der Eisdecke: oben treibt man ohne Sinken (ausruhen), bis man links oder rechts drückt. Frostqualle: Eissäule hält HOLD s.
+  ICE_NEAR: 1.6, ICE_WARN: 0.75, ICE_G: 14, ICE_FALL: 6, ICE_BACK: 4.5,
+  // ab Land 11: Kippschollen kippen, wenn man am Rand steht (TILT_A = größter Winkel, Mitte TILT_DZ ruhig), ab halber Neigung rutscht man nach außen (SLIDE)
+  TILT_A: 0.3, TILT_W: 0.9, TILT_BACK: 1.6, TILT_DZ: 0.2, SLIDE: 2.4 };
 FL.DT = DT;
 
 /* ---------- Monster ---------- */
@@ -485,7 +491,9 @@ const MON = FL.MON = {
   // Seeigel (sitzt am Boden, immer stachelig: ausweichen), Rochen (gleitet in großen Wellen durchs Wasser)
   puffer:  { sp: 0.8, w: 0.9, h: 0.8, hp: 1, col: 0xffd23f, cyc: 4.4, warn: 1.5, out: 2.3, big: 1.5 },
   urchin:  { sp: 0.25, w: 0.8, h: 0.6, hp: 1, col: 0x5a3a8a },
-  ray:     { sp: 0, w: 1.4, h: 0.5, hp: 1, col: 0x5a8ad6 }
+  ray:     { sp: 0, w: 1.4, h: 0.5, hp: 1, col: 0x5a8ad6 },
+  // neu ab Land 10: Frostqualle (schwebt wie die Qualle; leuchtet kurz und friert dann unter sich eine Eissäule ein, die den Weg kurz versperrt, aber nicht wehtut)
+  frost:   { sp: 0, w: 0.85, h: 0.75, hp: 1, col: 0x9ff0ff, cyc: 4.6, warn: 1.0, hold: 2.2, near: 9 }
 };
 const BOSS = FL.BOSS = {
   puschel: { name: 'Puschel-Brummi', w: 2.0, h: 1.9, hp: 2, roll: 4.2, stomps: 2, tired: 3.6, wave: 5.5, waveH: 0.6, hop: 7 },
@@ -504,9 +512,13 @@ const BOSS = FL.BOSS = {
   // Riesen-Kugelfisch: schwimmt zur Figur, bläst sich auf (Warnung), schießt zweimal kleine Stacheln rundherum, dann wird er schlapp und klein und sinkt zu Boden
   plustro: { name: 'Plustro', w: 1.8, h: 1.5, hp: 3, fly: 2.5, sp: 2.2, swim: 1.8, puff: 1.0, volleys: 2, every: 1.0, spikes: 8, ssp: 4.2, life: 1.5, big: 1.5, small: 0.7, tired: 3.6 },
   // Riesen-Anglerfisch: lockt mit der Laterne, macht das Licht aus (nur seine Laterne blinkt: Warnung), schnappt dorthin, wo die Figur war (×3), dann sinkt er müde herab
-  funzel:  { name: 'Funzel', w: 2.2, h: 1.6, hp: 4, fly: 2.5, sp: 1.8, lure: 1.6, aim: 1.0, snaps: 3, dash: 10, over: 2.0, rest: 0.45, tired: 3.6 }
+  funzel:  { name: 'Funzel', w: 2.2, h: 1.6, hp: 4, fly: 2.5, sp: 1.8, lure: 1.6, aim: 1.0, snaps: 3, dash: 10, over: 2.0, rest: 0.45, tired: 3.6 },
+  // verzauberter Narwal: zielt (Strich quer durchs Bild auf der Höhe der Figur), stößt quer durch die Arena (×3), stößt oben an die Eisdecke (Eiszapfen fallen), sinkt müde herab
+  narvo:   { name: 'Narvo', w: 2.6, h: 1.2, hp: 4, fly: 3, sp: 2.4, aim: 1.15, dashes: 2, dash: 10, drops: 3, tired: 3.6 },
+  // Riesen-Walross: plumpst mit großen Hüpfern (Wellen übers Eis), wirft Schneebälle im Bogen, dann liegt es müde auf dem Bauch
+  wuchtel: { name: 'Wuchtel', w: 2.6, h: 2.0, hp: 4, plops: 2, hop: 9.5, hopX: 2.4, wave: 5, waveH: 0.6, throws: 3, every: 0.8, tired: 3.6 }
 };
-const HURT_STATES = { roll: 1, stomp: 1, hop: 1, leap: 1, arc: 1, snap: 1 };
+const HURT_STATES = { roll: 1, stomp: 1, hop: 1, leap: 1, arc: 1, snap: 1, dash: 1 };
 
 /* ---------- Lauf anlegen ---------- */
 FL.newRun = (L) => {
@@ -516,7 +528,7 @@ FL.newRun = (L) => {
     items: L.items.map(([x, y]) => ({ x, y, got: false })),
     hearts2: (L.hearts || []).map(([x, y]) => ({ x, y, got: false })),
     mons: L.mon.map(([type, x, patrol, base], i) => newMon(type, x, patrol, i, base)),
-    clouds: [], waves: [], bolts: [], shots: [], lily: {}, brk: {}, boss: L.boss ? newBoss(L) : null, ev: []
+    clouds: [], waves: [], bolts: [], shots: [], lily: {}, brk: {}, ice: {}, frz: [], tilt: {}, boss: L.boss ? newBoss(L) : null, ev: []
   };
   st.total = st.items.length;
   return st;
@@ -530,6 +542,7 @@ function newMon(type, x, patrol, i, base) {
   if (type === 'diver') { m.ph = 'fly'; m.dy = 0; m.cd = 1; }
   if (type === 'fish') { m.n = -1; m.fy = -1; }
   if (type === 'urchin' && !m.patrol) m.vx = 0;
+  if (type === 'frost') m.ft = (i * 1.3) % 2.5;
   return m;
 }
 function newBoss(L) {
@@ -554,15 +567,16 @@ FL.trees = L => L._trees || (L._trees = L.trees.map(([x, h]) => ({ x, h, cw: 0.7
 // Wolke [x, Oberkante, Breite, Art]; Art 'b' = Sprungwolke (federt die Figur hoch wie ein Trampolin),
 // 'l' = Seerose (sinkt, wenn man drauf steht), 'x' = morscher Ast (knackt und bricht kurz nach dem Betreten),
 // 'f' = Floß (schaukelt auf den Wellen), 'm' = treibendes Floß (fährt hin und her, Weite a, und schaukelt)
-FL.cloudList = L => L._clouds || (L._clouds = L.clouds.map(([x, y, w, k, a], i) => ({ x, y, w, i, bounce: k === 'b', lily: k === 'l', brittle: k === 'x', bob: k === 'f' || k === 'm', drift: k === 'm' ? (a || 1.5) : 0, ph: i * 1.7 })));
+// 'k' = Kippscholle (schaukelt und kippt, wenn man am Rand steht), 'n' = treibende Kippscholle
+FL.cloudList = L => L._clouds || (L._clouds = L.clouds.map(([x, y, w, k, a], i) => ({ x, y, w, i, bounce: k === 'b', lily: k === 'l', brittle: k === 'x', bob: 'fmkn'.includes(k || '-'), tilt: k === 'k' || k === 'n', drift: k === 'm' || k === 'n' ? (a || 1.5) : 0, ph: i * 1.7 })));
 function supports(L) {
   if (L._sup) return L._sup;
   const s = [];
   FL.trees(L).forEach(t => s.push({ x: t.x, y: t.h, w: t.cw * 2, kind: 'tree' }));
-  FL.cloudList(L).forEach(c => s.push({ x: c.x, y: c.y, w: c.w, kind: 'cloud', bounce: c.bounce, lily: c.lily, brittle: c.brittle, bob: c.bob, drift: c.drift, ph: c.ph, ci: c.i }));
+  FL.cloudList(L).forEach(c => s.push({ x: c.x, y: c.y, w: c.w, kind: 'cloud', bounce: c.bounce, lily: c.lily, brittle: c.brittle, bob: c.bob, tilt: c.tilt, drift: c.drift, ph: c.ph, ci: c.i }));
   // Felsen: oben kann man stehen (Breite passend zur seitlichen Kollision, sonst hinge die Figur an der Kante)
   (L.rocks || []).forEach(r => s.push({ x: (r[0] + r[1]) / 2, y: r[3], w: r[1] - r[0] + 2 * (P.PW * 0.4 - P.PW * 0.3), kind: 'rock' }));
-  L._dyn = s.filter(x => x.lily || x.brittle);
+  L._dyn = s.filter(x => x.lily || x.brittle); L._tilt = s.filter(x => x.tilt);
   return (L._sup = s);
 }
 // aktuelle Oberkante einer Stütze (Seerose sinkt, Floß schaukelt); null = trägt gerade nicht (Seerose unter Wasser, Ast abgebrochen)
@@ -575,7 +589,36 @@ function supY(st, s, t) {
 }
 // aktuelle Mitte einer Stütze (treibendes Floß fährt hin und her)
 const supX = (st, s, t) => s.drift ? s.x + s.drift * Math.sin((t === undefined ? st.t : t) * P.DRIFT_W + s.ph) : s.x;
-FL.supY = supY; FL.supX = supX;
+// Höhe einer Stütze an der Stelle x (Kippscholle: schräg; k > 0 = rechts tiefer)
+function supYx(st, s, x) { const y = supY(st, s); return y === null || !s.tilt ? y : y - Math.tan((st.tilt[s.ci] || 0) * P.TILT_A) * (x - supX(st, s)); }
+FL.supY = supY; FL.supX = supX; FL.supYx = supYx;
+// Kippschollen: am Rand kippen sie zur Seite (je weiter außen, desto mehr), ohne Last richten sie sich wieder auf
+function stepTilt(st, on0, wasOn, dt) {
+  const p = st.p;
+  for (const s of st.L._tilt) {
+    const k = st.tilt[s.ci] || 0; let tg = 0;
+    if (on0 === s && wasOn) { const dx = p.x - supX(st, s), a = Math.abs(dx) / (s.w / 2); if (a > P.TILT_DZ) tg = Math.sign(dx) * Math.min(1, (a - P.TILT_DZ) / (1 - P.TILT_DZ)); }
+    const back = tg === 0 || Math.sign(tg) !== Math.sign(k) || Math.abs(tg) < Math.abs(k), nk = toward(k, tg, (back ? P.TILT_BACK : P.TILT_W) * dt);
+    if (Math.abs(nk) >= 0.5 && Math.abs(k) < 0.5) ev(st, 'tilt', supX(st, s), s.y);
+    if (nk) st.tilt[s.ci] = nk; else delete st.tilt[s.ci];
+  }
+}
+// Eiszapfen: hängen -> wackeln (Figur darunter) -> fallen -> zerspringen (am Boden, auf einem Fels oder an der Figur) -> wachsen nach
+function stepIce(st, dt) {
+  const p = st.p;
+  st.L.icicles.forEach(([x, top, len, floor], i) => {
+    let s = st.ice[i];
+    if (Math.abs(x - p.x) > 14 && (!s || s.ph === 'hang')) return;
+    if (!s) s = st.ice[i] = { ph: 'hang', t: 0, y: 0, vy: 0 };
+    if (s.ph === 'hang') { if (Math.abs(p.x - x) < P.ICE_NEAR && p.y + P.PH < top - len + 0.1 && !st.down && !st.done) { s.ph = 'warn'; s.t = 0; ev(st, 'wobble', x, top - len); } }
+    else if (s.ph === 'warn') { s.t += dt; if (s.t >= P.ICE_WARN) { s.ph = 'fall'; s.vy = 0; ev(st, 'icefall', x, top - len); } }
+    else if (s.ph === 'fall') {
+      s.vy = Math.max(-P.ICE_FALL, s.vy - P.ICE_G * dt); s.y += s.vy * dt; const tip = top - len + s.y;
+      if (tip <= floor) { s.ph = 'gone'; s.t = 0; ev(st, 'shatter', x, floor); }
+      else if (overlap(p.x, p.y, P.PW * 0.7, P.PH * 0.85, x, tip, 0.34, len * 0.9)) { s.ph = 'gone'; s.t = 0; ev(st, 'shatter', x, tip); hurt(st, p.x < x ? 1 : -1); }
+    } else { s.t += dt; if (s.t >= P.ICE_BACK) { s.ph = 'hang'; s.t = 0; s.y = 0; s.vy = 0; } }
+  });
+}
 // Seerosen sinken unter der Figur und tauchen wieder auf; morsche Äste knacken, brechen und wachsen nach
 function stepDyn(st, on0, dt) {
   for (const s of st.L._dyn) {
@@ -623,9 +666,11 @@ FL.step = (st, inp) => {
   if (p.salto > 0) p.salto = Math.max(0, p.salto - dt * 1.8);
   if (p.inv > 0) p.inv -= dt;
   const py0 = p.y, px0 = p.x, wasG = p.ground && !p.on, on0 = p.on, wasOn = p.ground && !!p.on;
-  supports(L); if (L._dyn.length) stepDyn(st, on0, dt);
+  supports(L); if (L._dyn.length) stepDyn(st, on0, dt); if (L._tilt.length) stepTilt(st, on0, wasOn, dt);
   // auf einem Floß: fährt und schaukelt mit
   if (on0 && on0.bob && wasOn) { const t0 = st.t - dt; p.x += supX(st, on0) - supX(st, on0, t0); p.y += supY(st, on0) - supY(st, on0, t0); }
+  // Kippscholle: stark gekippt rutscht man nach außen, die Figur bleibt auf der schrägen Fläche
+  if (on0 && on0.tilt && wasOn) { const k = st.tilt[on0.ci] || 0; if (Math.abs(k) > 0.5) p.x += Math.sign(k) * P.SLIDE * (Math.abs(k) - 0.5) * 2 * dt; p.y = supYx(st, on0, p.x); }
   p.vy = SW ? Math.max(P.SW_FALL, p.vy - P.SW_G * dt) : Math.max(P.FALL, p.vy - P.G * dt);
   p.x += p.vx * dt; p.y += p.vy * dt;
   // Strömung schiebt (auch am Boden, aber nicht in ihn hinein); Blasenschlot hebt
@@ -636,8 +681,15 @@ FL.step = (st, inp) => {
   if (vent && vent !== p.vent) ev(st, 'vent', vent[0], p.y); p.vent = vent;
   // Wasseroberfläche: weiter hinauf geht es nicht
   if (SW && L.surf && p.y + P.PH > L.surf) { p.y = L.surf - P.PH; if (p.vy > 0) p.vy = 0; }
+  // Luftloch in der Eisdecke: oben treibt man (ausruhen), bis man nach links oder rechts schwimmt
+  if (SW && L.holes) {
+    const h = L.holes.find(o => p.x > o[0] + 0.15 && p.x < o[1] - 0.15), fl2 = h && !want && !inp.jp && p.vy <= 0.5 && p.y + P.PH > L.surf - 0.45;
+    if (fl2) { p.vy = 0; p.y = Math.min(L.surf - P.PH, p.y + 1.5 * dt); if (p.airH !== h) ev(st, 'air', (h[0] + h[1]) / 2, L.surf); }
+    p.airH = fl2 ? h : h ? p.airH : null;
+  }
   // feste Felsen: von oben draufstellen, von unten Kopf stoßen, seitlich aufhalten
-  if (L.rocks) for (const r of L.rocks) {
+  const solid = st.frz.length ? (L.rocks || []).concat(st.frz.map(f => f.r)) : L.rocks;
+  if (solid) for (const r of solid) {
     const hw = P.PW * 0.4;
     if (p.x + hw <= r[0] || p.x - hw >= r[1] || p.y >= r[3] || p.y + P.PH <= r[2]) continue;
     if (py0 >= r[3] - 0.05) p.y = r[3];
@@ -657,7 +709,7 @@ FL.step = (st, inp) => {
   if (p.vy <= 0) {
     let best = groundAt(L, p.x), on = null;
     for (const s of supports(L)) {
-      const sy = supY(st, s); if (sy === null) continue;
+      const sy = supYx(st, s, p.x); if (sy === null) continue;
       if (Math.abs(p.x - supX(st, s)) < s.w / 2 + P.PW * 0.3 && py0 >= sy - 0.06 && p.y <= sy + 0.001 && sy > best) { best = sy; on = s; }
     }
     // bergab am Hügel: am Boden bleiben (sonst würde die Figur bei jedem Schritt kurz „fliegen“)
@@ -683,11 +735,14 @@ FL.step = (st, inp) => {
   const cx = p.x, cy = p.y + P.PH / 2;
   for (const it of st.items) if (!it.got && Math.abs(it.x - cx) < 0.75 && Math.abs(it.y - cy) < 0.8) { it.got = true; st.got++; ev(st, 'item', it.x, it.y); }
   for (const h of st.hearts2) if (!h.got && Math.abs(h.x - cx) < 0.8 && Math.abs(h.y - cy) < 0.85) { h.got = true; st.hearts = Math.min(P.HEARTS, st.hearts + 1); ev(st, 'heart', h.x, h.y); }
-  // Monster
+  // Monster, Eiszapfen, Eissäulen der Frostquallen (tauen wieder)
   for (let i = 0; i < st.mons.length; i++) stepMon(st, st.mons[i], py0);
+  if (L.icicles) stepIce(st, dt);
+  for (let i = st.frz.length - 1; i >= 0; i--) { st.frz[i].t -= dt; if (st.frz[i].t <= 0) st.frz.splice(i, 1); }
   // Hagelkörner: fallen und zerspringen am Boden
   for (let i = st.shots.length - 1; i >= 0; i--) {
     const s = st.shots[i];
+    if (s.wait > 0) { s.wait -= dt; continue; } // Eiszapfen von Narvo: wackeln erst oben an der Eisdecke
     if (s.ng) {
       // Stacheln unter Wasser: fliegen gerade, eine kurze Strecke
       s.x += s.vx * dt; s.y += s.vy * dt; s.t = (s.t || 0) + dt;
@@ -775,11 +830,16 @@ function stepMon(st, m, py0) {
     else if (m.ph === 'dive') { m.x += m.dvx * dt; m.dy += m.dvy * dt; m.dt0 += dt; if (gy() + d.fly + m.dy <= m.ty || m.dt0 > 1.2) { m.ph = 'fly'; m.cd = d.cd; m.vx = Math.sign(m.dvx || 1) * d.sp; } }
   } else if (m.type === 'ray') {
     m.x = m.x0 + Math.sin(m.t * 0.5) * m.patrol; m.vx = Math.cos(m.t * 0.5);
+  } else if (m.type === 'frost') {
+    // schwebt; ist die Figur in der Nähe: leuchtet (Warnung), dann friert unter ihr eine Eissäule ein (versperrt kurz den Weg, tut nicht weh)
+    if (Math.abs(p.x - m.x) < d.near || m.ft > d.cyc - d.warn) m.ft += dt;
+    m.warn = m.ft > d.cyc - d.warn;
+    if (m.ft >= d.cyc) { m.ft = 0; const b0 = gy(), top = m.y - 0.12; if (top - b0 > 0.6) { st.frz.push({ r: [m.x - 0.35, m.x + 0.35, b0, top], t: d.hold, x: m.x }); ev(st, 'freeze', m.x, top); } }
   } else if (m.type !== 'hover') walk(m, dt);
   if (m.safe > 0) m.safe -= dt;
   const g = gy();
   m.y = g;
-  if (m.type === 'hover') m.y = g + 1.0 + (Math.sin(m.t * 2) + 1) * 0.8;
+  if (m.type === 'hover' || m.type === 'frost') m.y = g + 1.0 + (Math.sin(m.t * (m.type === 'frost' ? 1.2 : 2)) + 1) * 0.8;
   if (m.type === 'jumper') { m.vy -= 25 * dt; m.jy += m.vy * dt; if (m.jy <= 0) { m.jy = 0; m.vy = 9; } m.y = g + m.jy; }
   if (m.type === 'popper') m.y = g - (1 - m.up) * m.h;
   if (m.type === 'swarm') m.y = g + 0.9 + Math.abs(((m.t * 1.6) % 2) - 1) * 1.0; // Zickzack
@@ -836,6 +896,8 @@ function stepBoss(st, py0) {
   else if (b.type === 'tenta') stepTenta(st, b, d, p, lo, hi);
   else if (b.type === 'plustro') stepPlustro(st, b, d, p, lo, hi);
   else if (b.type === 'funzel') stepFunzel(st, b, d, p, lo, hi);
+  else if (b.type === 'narvo') stepNarvo(st, b, d, p, lo, hi);
+  else if (b.type === 'wuchtel') stepWuchtel(st, b, d, p, lo, hi);
   else if (b.state === 'roar') { if (b.t > 1.4) { b.state = 'roll'; b.t = 0; b.dir = p.x < b.x ? -1 : 1; } }
   else if (b.state === 'roll') {
     b.x += b.dir * d.roll * dt;
@@ -988,7 +1050,6 @@ function stepTenta(st, b, d, p, lo, hi) {
 }
 
 // Plustro: swim (zur Figur) -> puff (bläst sich auf) -> shoot ×n (Stacheln rundherum) -> shrink (schlapp, klein, sinkt) -> tired -> grow -> swim …
-const toward = (v, tgt, mx) => v + Math.max(-mx, Math.min(mx, tgt - v));
 function stepPlustro(st, b, d, p, lo, hi) {
   const dt = DT, go = s => { b.state = s; b.t = 0; }, top = st.L.surf || 8;
   const size = k => { const cy = b.y + b.h / 2; b.w = d.w * k; b.h = d.h * k; b.y = Math.max(0, Math.min(top - b.h, cy - b.h / 2)); };
@@ -1033,6 +1094,53 @@ function stepFunzel(st, b, d, p, lo, hi) {
   else if (b.state === 'free') { b.y = Math.min(2, b.y + dt * 0.8); }
 }
 
+// Narvo: swim (an den Rand der Arena) -> aim (Strich auf der Höhe der Figur) -> dash (quer durch die Arena) ×n -> bump (stößt an die Eisdecke: Eiszapfen) -> sink -> tired -> swim …
+function stepNarvo(st, b, d, p, lo, hi) {
+  const dt = DT, go = s => { b.state = s; b.t = 0; }, top = st.L.iceY || st.L.surf || 8;
+  const lane = () => Math.max(0.2, Math.min(top - b.h - 0.2, p.y + 0.5 - b.h / 2));
+  const aim = () => { go('aim'); b.ly = lane(); b.dir = b.x < (lo + hi) / 2 ? 1 : -1; ev(st, 'aim', b.x, b.ly + b.h / 2); };
+  if (b.state === 'roar') { if (b.t > 1.4) go('swim'); }
+  else if (b.state === 'swim') {
+    // an den Rand, der weiter von der Figur weg ist (einmal gewählt), dann zielen
+    if (b.t <= DT * 1.5 || b.tx === undefined) b.tx = p.x < (lo + hi) / 2 ? hi : lo;
+    const tx = b.tx; b.x = toward(b.x, tx, d.sp * 2 * dt); b.y = toward(b.y, lane(), d.sp * dt); b.dir = tx > (lo + hi) / 2 ? -1 : 1;
+    if ((b.t > 1.0 && Math.abs(b.x - tx) < 0.05) || b.t > 3.5) { b.n = 0; aim(); }
+  } else if (b.state === 'aim') { b.y = toward(b.y, b.ly, 4 * dt); if (b.t >= d.aim) { go('dash'); ev(st, 'dash', b.x, b.y + b.h / 2); } }
+  else if (b.state === 'dash') {
+    b.x += b.dir * d.dash * dt;
+    if ((b.dir > 0 && b.x >= hi) || (b.dir < 0 && b.x <= lo)) { b.x = Math.max(lo, Math.min(hi, b.x)); b.n++; if (b.n < d.dashes) aim(); else { b.drop = false; go('bump'); } }
+  } else if (b.state === 'bump') {
+    b.y = toward(b.y, top - b.h, 6 * dt);
+    if (!b.drop && b.y >= top - b.h - 0.01) {
+      b.drop = true; b.t = 0; ev(st, 'bump', b.x, top); const L = st.L;
+      for (let k = 0; k < d.drops; k++) { const x = Math.max(L.arena[0] + 0.8, Math.min(L.arena[1] - 0.8, p.x + (k - 1) * 2.6)); st.shots.push({ x, y: top - 0.05, vy: 0, k: 'icicle', wait: 0.7 + k * 0.3 }); }
+    }
+    if (b.drop && b.t > 1.6) go('sink');
+  } else if (b.state === 'sink') { b.y = Math.max(0, b.y - 4.5 * dt); if (b.y <= 0) { go('tired'); ev(st, 'tired', b.x, b.h); } }
+  else if (b.state === 'tired') { if (b.t > FL.tiredTime(st)) go('swim'); }
+  else if (b.state === 'hit') { if (b.t > 1.0) { if (b.hp <= 0) bossFree(st, b); else go('swim'); } }
+  else if (b.state === 'free') { b.y = Math.min(2, b.y + dt * 0.8); }
+}
+// Wuchtel: hop ×n (plumpst auf, Wellen übers Eis) -> throw (Schneebälle im Bogen) ×n -> tired (liegt auf dem Bauch) -> hop …
+function stepWuchtel(st, b, d, p, lo, hi) {
+  const dt = DT, go = s => { b.state = s; b.t = 0; }, jump = () => { b.vy = d.hop; b.ground = false; b.dir = p.x < b.x ? -1 : 1; ev(st, 'jumpboss', b.x, 0); };
+  if (b.state === 'roar') { if (b.t > 1.4) { b.n = 0; go('hop'); jump(); } }
+  else if (b.state === 'hop') {
+    if (!b.ground) {
+      b.vy -= 30 * dt; b.y += b.vy * dt; b.x = Math.max(lo, Math.min(hi, b.x + b.dir * d.hopX * dt));
+      if (b.y <= 0) { b.y = 0; b.ground = true; b.n++; b.t = 0; st.waves.push({ x: b.x - d.w / 2, dir: -1 }, { x: b.x + d.w / 2, dir: 1 }); ev(st, 'boom', b.x, 0); ev(st, 'plop', b.x, 0); }
+    } else if (b.t > 0.7) { if (b.n >= d.plops) { b.n = 0; go('throw'); } else jump(); }
+  } else if (b.state === 'throw') {
+    b.dir = p.x < b.x ? -1 : 1;
+    if (b.n < d.throws && b.t >= 0.4 + b.n * d.every) {
+      b.n++; const sx = b.x + b.dir * 0.9, sy = b.h * 0.9, T = 1.15;
+      st.shots.push({ x: sx, y: sy, vx: Math.max(-6, Math.min(6, (p.x - sx) / T)), vy: 6.5, k: 'snow' }); ev(st, 'throw', sx, sy);
+    }
+    if (b.n >= d.throws && b.t > 0.4 + d.throws * d.every + 0.6) { go('tired'); ev(st, 'tired', b.x, b.h); }
+  } else if (b.state === 'tired') { if (b.t > FL.tiredTime(st)) { b.n = 0; go('hop'); jump(); } }
+  else if (b.state === 'hit') { if (b.t > 1.0) { if (b.hp <= 0) bossFree(st, b); else { b.n = 0; go('hop'); jump(); } } }
+}
+
 // Müde-Zeit: wird länger, wenn die Figur in der Arena schon Herzen verloren hat (kleine Hilfe)
 FL.tiredTime = st => BOSS[st.boss.type].tired + Math.min(2, (st.bossHurts || 0) * 0.5);
 
@@ -1040,7 +1148,7 @@ FL.tiredTime = st => BOSS[st.boss.type].tired + Math.min(2, (st.bossHurts || 0) 
 FL.revive = st => {
   const p = st.p; st.down = false; st.hearts = P.HEARTS;
   p.x = gatePos(st); p.y = hillAt(st.L, p.x); p.vx = 0; p.vy = 0; p.inv = 2; p.knock = 0; p.jumps = 0; p.salto = 0; p.ground = true;
-  st.clouds.length = 0; st.waves.length = 0; st.bolts.length = 0; st.shots.length = 0; st.bossHurts = 0; st.lily = {}; st.brk = {};
+  st.clouds.length = 0; st.waves.length = 0; st.bolts.length = 0; st.shots.length = 0; st.bossHurts = 0; st.lily = {}; st.brk = {}; st.ice = {}; st.frz = []; st.tilt = {};
   for (let i = st.mons.length - 1; i >= 0; i--) if (st.mons[i].mini) st.mons.splice(i, 1);
   if (st.boss && st.boss.state !== 'free') { const nb = newBoss(st.L); Object.assign(st.boss, nb); st.arena = false; }
   // Monster in der Nähe des Tors zurück auf ihren Platz (nicht direkt neben der Figur)
@@ -1061,6 +1169,7 @@ function cloneNear(st) {
     L: st.L, t: st.t, hearts: st.hearts, got: 0, total: 0, gate: st.gate, down: false, done: false, arena: st.arena, stomps: 0, hurts: 0, falls: 0,
     p: Object.assign({}, p), items: st.items.filter(i => !i.got && near(i)).map(i => ({ x: i.x, y: i.y, got: false })), hearts2: [],
     lily: Object.assign({}, st.lily), brk: Object.fromEntries(Object.entries(st.brk).map(([k, v]) => [k, Object.assign({}, v)])),
+    ice: Object.fromEntries(Object.entries(st.ice).map(([k, v]) => [k, Object.assign({}, v)])), frz: st.frz.map(f => ({ r: f.r, t: f.t, x: f.x })), tilt: Object.assign({}, st.tilt),
     mons: st.mons.filter(near).map(m => Object.assign({}, m)), clouds: st.clouds.map(c => Object.assign({}, c)), shots: st.shots.map(c => Object.assign({}, c)), waves: st.waves.map(w => Object.assign({}, w)), bolts: st.bolts.map(z => Object.assign({}, z)), bossHurts: st.bossHurts || 0,
     boss: st.boss ? Object.assign({}, st.boss) : null, ev: null
   };
@@ -1205,8 +1314,8 @@ FL.WORLDS = [
   { n: 7, id: 'wasserland', name: 'Wasserland', item: 'Muscheln', boss: 'Tentakula', ready: true },
   { n: 8, id: 'riff', name: 'Unter Wasser', item: 'Perlen', boss: 'Plustro', ready: true },
   { n: 9, id: 'tiefsee', name: 'Tiefsee', item: 'Leuchtsterne', boss: 'Funzel', ready: true },
-  { n: 10, id: 'eis-unterwasser', name: 'Eis unter Wasser', item: 'Eiskristalle', boss: 'Narvo' },
-  { n: 11, id: 'eisschollen', name: 'Eisschollen', item: 'Polarbeeren', boss: 'Wuchtel' },
+  { n: 10, id: 'eis-unterwasser', name: 'Eis unter Wasser', item: 'Eiskristalle', boss: 'Narvo', ready: true },
+  { n: 11, id: 'eisschollen', name: 'Eisschollen', item: 'Polarbeeren', boss: 'Wuchtel', ready: true },
   { n: 12, id: 'festeis', name: 'Festeis', item: 'Schneesterne', boss: 'Graf Grau' }
 ];
 FL.WORLDS.forEach(w => { w.ready = !!w.ready; });
@@ -1494,15 +1603,87 @@ FL.LEVELS = {
     boss: { type: 'funzel', x: 388 },
     names: { charger: 'Anglerfischchen', hover: 'Laternenqualle', big: 'Tiefsee-Assel', popper: 'Schlotkrabbe', fast: 'Glimmer-Aal' },
     text: { intro: 'Tief unten ist es dunkel! Deine Helmlampe leuchtet. Strömungen schieben dich, Blasenschlote heben dich hoch.', boss: 'Funzel, der Riesen-Anglerfisch! Geht das Licht aus und blinkt seine Laterne, schwimm schnell weg!', help: 'Tipp: Wenn das Licht ausgeht, merkt sich Funzel, wo du bist, und schnappt dorthin. Schwimm schnell nach oben oder unten weg! Danach sinkt er müde herab und sein Kopf leuchtet.', end: 'Funzel ist wieder lieb und leuchtet allen den Weg!' }
-  })
+  }),
+
+  /* ---------- Land 10: Eisland, unter Wasser ----------
+     Eisblaues Wasser unter einer dicken Eisdecke (oben stößt man an), Eisberge von unten, gefrorene Höhlen.
+     Neu: Eiszapfen hängen an der Decke. Ist die Figur darunter, wackeln sie kurz und fallen dann (weiterschwimmen!); sie wachsen wieder nach.
+     Luftlöcher in der Eisdecke: oben treibt man und kann ausruhen. Frostqualle friert kurz eine Eissäule ein.
+     Monster: Eisfisch (Flitzer), Frostqualle (Schweber), Eisigel (Stachler), Robbenmonster (Anstürmer), Schneeflocken-Schwarm (Teiler).
+     Endgegner: Narvo, der verzauberte Narwal. */
+  10: seaLevel({
+    n: 10, id: 'eis-unterwasser', theme: 'eis', surf: 8,
+    ice: { holes: [[22, 26], [66, 70], [112, 116], [158, 162], [204, 208], [244, 248], [290, 294], [334, 338]] },
+    obs: [['t', 14, 2.4, 2.2], ['i', 18], ['i', 20.5], ['o', 31, 3, 4.6], ['i', 35.5], ['t', 40, 2.6, 3.6], ['i', 44.5], ['i', 47], ['f', 52, 3.2, 3.0, 3.8], ['g', 61, 2.6, 2.6, 5.6],
+      ['i', 74], ['t', 79, 3, 4.2], ['o', 88, 4, 4.4], ['i', 87, 0.7], ['i', 89, 0.7], ['i', 93.5], ['i', 96], ['f', 101, 3, 2.6, 3.4], ['i', 106], ['i', 108.5], ['t', 121, 2.6, 2.8], ['i', 126], ['i', 129],
+      ['i', 142], ['t', 147, 2.4, 3.8], ['i', 151], ['tun', 165, 177, 2.4, 5.4, -1.2], ['i', 181], ['o', 185, 3.4, 4.2], ['i', 185.5, 0.7], ['i', 190], ['f', 194, 3.6, 3.2, 4.0], ['i', 199],
+      ['g', 213, 2.8, 3.4, 6.2], ['i', 218], ['i', 220.5], ['t', 225, 3, 4.6], ['f', 230, 3, 2.4, 3.2], ['i', 235], ['o', 239, 3, 4.8], ['t', 252, 2.6, 3.0], ['i', 256],
+      ['i', 268], ['t', 272, 2.6, 4.4], ['i', 277], ['g', 282, 3, 2.6, 5.4], ['i', 287], ['f', 298, 3.4, 3.4, 4.2], ['i', 303], ['i', 306.5], ['o', 311, 3.6, 4.0], ['i', 311, 0.7],
+      ['tun', 316, 328, 2.4, 5.4, -1.2], ['i', 331], ['t', 342, 3, 4.4], ['i', 347], ['f', 351, 3, 2.8, 3.6], ['i', 355], ['i', 358], ['t', 362, 2.6, 3.6], ['o', 367, 3, 4.8]],
+    hearts: [[131, 4.0], [194, 5.0], [336, 6.6]],
+    mon: [['fast', 24, 2.0, 4.5], ['frost', 35.5, 0], ['spiky', 40, 0.6, 3.6], ['charger', 47, 0.5, 1.0], ['splitter', 57, 0, 4.1], ['fast', 61, 0.6, 3.4], ['frost', 74, 0], ['spiky', 79, 0.8, 4.2],
+      ['charger', 84, 0.3, 1.0], ['splitter', 94.5, 0, 2.2], ['fast', 101, 1.0, 0.8], ['frost', 108, 0], ['charger', 114, 0.5, 2.0], ['spiky', 121, 0.5, 2.8], ['splitter', 128, 0, 4.0],
+      ['fast', 142, 2.0, 1.0], ['spiky', 147, 0.4, 3.8], ['frost', 153, 0], ['charger', 160, 0.3, 3.0], ['fast', 171, 2.5, 3.6], ['splitter', 181.8, 0, 2.5], ['frost', 190, 0], ['fast', 194, 1.2, 1.0],
+      ['charger', 199, 0.3, 4.6], ['spiky', 218.5, 0.8], ['frost', 220, 0], ['spiky', 225, 0.6, 4.6], ['fast', 230, 1.0, 0.8], ['charger', 235, 0.3, 2.5], ['splitter', 246, 0, 4.0], ['frost', 256, 0],
+      ['fast', 268, 1.5, 2.0], ['spiky', 272, 0.4, 4.4], ['charger', 277, 0.3, 1.0], ['fast', 282, 0.6, 3.4], ['frost', 287, 0], ['splitter', 293, 0, 2.0], ['fast', 298, 1.0, 1.2], ['charger', 305, 0.3, 4.8],
+      ['fast', 322, 2.5, 3.6], ['frost', 331, 0], ['spiky', 342, 0.6, 4.4], ['charger', 347, 0.3, 1.4], ['fast', 351, 1.0, 1.0], ['splitter', 356, 0, 4.4], ['frost', 367, 0]],
+    boss: { type: 'narvo', x: 388 },
+    names: { fast: 'Eisfisch', frost: 'Frostqualle', spiky: 'Eisigel', charger: 'Robbenmonster', splitter: 'Schneeflocken-Schwarm' },
+    text: { intro: 'Unter dem Eis ist es kalt! Wackelt ein Eiszapfen, schwimm schnell weiter. In den Luftlöchern kannst du ausruhen.', boss: 'Narvo, der verzauberte Narwal! Siehst du den Strich, schwimm nach oben oder unten weg!', help: 'Tipp: Wo der Strich blinkt, stößt Narvo gleich durch. Schwimm hoch oder runter! Danach fallen Eiszapfen: schau auf die Schatten. Liegt Narvo müde unten, lass dich auf ihn sinken.', end: 'Narvo ist wieder ein lieber Narwal und malt Kringel mit seinem Horn!' }
+  }),
+
+  /* ---------- Land 11: Eisland, auf Eisschollen ----------
+     Offenes Polarmeer, Nordlicht am Himmel, verschneite Eisinseln mit Eisblöcken.
+     Neu: Eisschollen schaukeln und kippen, wenn man am Rand steht (dann rutscht man hinunter): in die Mitte stellen! Manche treiben hin und her.
+     Ins Wasser fallen wie im Wasserland: Herz weg, zurück auf die Scholle.
+     Monster: Rutschpinguin (Flitzer auf dem Bauch), Schneeballwerfer (Werfer), Sturmmöwe (Flieger), Eisrobbe (springt aus dem Wasser), Walrösschen (Brocken).
+     Endgegner: Wuchtel, das Riesen-Walross. */
+  11: (() => {
+    const r2 = v => Math.round(v * 100) / 100;
+    const gaps = [[22, 30], [44, 55], [70, 80], [94, 108], [122, 130], [146, 158], [172, 184], [198, 206], [220, 234], [248, 258], [272, 284], [300, 308], [322, 336], [348, 358]];
+    const drift = [[172, 184], [272, 284]]; // dort treibt in der Mitte eine Kippscholle, an den Ufern liegen kleine Schollen
+    const clouds = [], items = [], RY = 0.4;
+    gaps.forEach(([a, b]) => {
+      const W = b - a;
+      if (drift.some(d => d[0] === a)) {
+        clouds.push([a + 1.6, RY, 1.4, 'f'], [b - 1.6, RY, 1.4, 'f']); items.push([a + 1.6, RY + 0.6], [b - 1.6, RY + 0.6]);
+        clouds.push([r2((a + b) / 2), RY, 2.6, 'n', 1.4]); [-0.5, 0.5].forEach(dx => items.push([r2((a + b) / 2 + dx), 1.1]));
+        return;
+      }
+      const n = Math.max(1, Math.round((W - 2) / 4.5));
+      for (let k = 0; k < n; k++) { const x = r2(a + W * (k + 1) / (n + 1)); clouds.push([x, RY, 2.6, 'k']); items.push([x, RY + 0.6]); }
+    });
+    // Eisblöcke auf den Inseln: einer auf 2,0, auf jeder zweiten Insel ein höherer (3,5) mit mehr Beeren
+    const isl = [[0, 22], [30, 44], [55, 70], [80, 94], [108, 122], [130, 146], [158, 172], [184, 198], [206, 220], [234, 248], [258, 272], [284, 300], [308, 322], [336, 348], [358, 372]];
+    isl.forEach(([s0, e], i) => {
+      const m = r2((s0 + e) / 2 + (i % 2 ? 2 : -2)); clouds.push([m, 2.0, 3]); items.push([m, 2.6]);
+      if (i % 2 === 1) { const h = r2(m + (i % 4 === 1 ? 3.6 : -3.6)); clouds.push([h, 3.5, 2.6]); items.push([h - 0.7, 4.1], [h + 0.7, 4.1]); }
+    });
+    const inGap = x => gaps.some(([a, b]) => x > a - 0.7 && x < b + 0.7);
+    for (let x = 4; x < 370; x += 4.5) { const xi = r2(x); if (inGap(xi) || Math.abs(xi - 136) < 2 || Math.abs(xi - 262) < 2) continue; items.push([xi, 0.6]); }
+    for (let x = 377; x < 390; x += 3) items.push([x, 0.6]);
+    return {
+      n: 11, id: 'eisschollen', theme: 'pol', len: 404, end: 397, water: true, shotK: 'snow', trees: [], clouds, items, gaps,
+      hearts: [[118, 0.8], [clouds.find(c => c[1] === 3.5 && c[0] > 200)[0], 4.4], [318, 0.8]],
+      mon: [['fast', 12, 3], ['fish', 26, 2.6, 0], ['diver', 37, 3], ['fish', 49.5, 4, 0], ['big', 62.5, 2.5], ['fish', 75, 3, 0], ['thrower', 87, 1.5], ['fish', 101, 4.5, 0],
+        ['diver', 115, 3], ['fish', 126, 2.6, 0], ['fast', 140, 2], ['fish', 152, 3.8, 0], ['big', 165, 2.5], ['diver', 191, 3], ['fish', 202, 2.6, 0], ['thrower', 213, 1.5],
+        ['fish', 227, 4.4, 0], ['big', 241, 2.5], ['fish', 253, 3.2, 0], ['diver', 265, 3], ['fast', 292, 3], ['fish', 304, 2.6, 0], ['thrower', 315, 1.5], ['fish', 329, 4.4, 0],
+        ['big', 342, 2], ['fish', 353, 3.2, 0], ['fast', 365, 2]],
+      gates: [136, 262], arena: [374, 392], boss: { type: 'wuchtel', x: 388 },
+      names: { fast: 'Rutschpinguin', fish: 'Eisrobbe', diver: 'Sturmmöwe', big: 'Walrösschen', thrower: 'Schneeballwerfer' },
+      text: { intro: 'Ab aufs Polarmeer! Die Eisschollen kippen, wenn du am Rand stehst. Stell dich schnell in die Mitte!', boss: 'Wuchtel, das Riesen-Walross! Spring über die Wellen und weich den Schneebällen aus!', help: 'Tipp: Plumpst Wuchtel auf, kommen Wellen: spring drüber! Nach den Schneebällen liegt es müde auf dem Bauch: dann spring auf seinen Kopf.', end: 'Wuchtel ist wieder ein liebes Walross und lacht mit seinem Schnurrbart!' }
+    };
+  })()
 };
 
 /* Unterwasser-Level aus einer kurzen Hindernisliste bauen (Felsen, Strömungen, Schlote, Perlen).
    obs: ['t', x, Breite, Höhe] Turm vom Boden · ['o', x, Breite, Unterkante] Überhang von oben · ['f', x, Breite, unten, oben] schwebender Fels
         ['g', x, Breite, unten, oben] Durchgang (Turm bis unten, Überhang ab oben) · ['tun', x0, x1, unten, oben, vx] Tunnel mit Gegenströmung
-        ['band', x0, x1, unten, vx] Strömungsband bis zur Oberfläche · ['v', x, Breite, Höhe] Blasenschlot · ['ship', x0, x1] versunkenes Schiff */
+        ['band', x0, x1, unten, vx] Strömungsband bis zur Oberfläche · ['v', x, Breite, Höhe] Blasenschlot · ['ship', x0, x1] versunkenes Schiff
+        ['i', x, Länge] Eiszapfen (hängt an der Eisdecke oder unter einem Überhang)
+   o.ice = { holes: [[x0, x1], …] }: Eisdecke ab surf (feste Felsen L.ceil), in den Luftlöchern ist die Wasseroberfläche 0,7 höher (L.surf). */
 function seaLevel(o) {
-  const S = o.surf, r2 = v => Math.round(v * 100) / 100, rocks = [], flow = [], vents = [], items = [], ship = [];
+  const S = o.surf, r2 = v => Math.round(v * 100) / 100, rocks = [], flow = [], vents = [], items = [], ship = [], ice = [];
   o.obs.forEach(b => {
     const k = b[0];
     if (k === 't') { const [, x, w, h] = b; rocks.push([x - w / 2, x + w / 2, 0, h]); items.push([r2(x - w / 2 - 0.9), r2(h * 0.6 + 0.4)], [x, r2(h + 0.9)], [r2(x + w / 2 + 0.9), r2(h * 0.6 + 0.4)]); }
@@ -1512,7 +1693,19 @@ function seaLevel(o) {
     else if (k === 'tun') { const [, x0, x1, lo, hi, vx] = b; rocks.push([x0, x1, 0, lo], [x0, x1, hi, S]); flow.push([x0 - 0.5, x1 + 0.5, lo, hi, vx, 0]); for (let x = x0 + 1; x < x1; x += 2) items.push([x, r2((lo + hi) / 2 - 0.3)]); }
     else if (k === 'band') { const [, x0, x1, y0, vx] = b; flow.push([x0, x1, y0, S + 1, vx, 0]); for (let x = x0 + 2; x < x1 - 1; x += 2.5) items.push([r2(x), r2((y0 + S) / 2 - 0.3)]); }
     else if (k === 'v') { const [, x, w, h] = b; vents.push([x, w, h]); [2.2, 3.8, 5.4].forEach(y => items.push([x, y])); }
+    else if (k === 'i') ice.push([b[1], b[2] || 0.9]);
     else if (k === 'ship') { const [, x0, x1] = b; rocks.push([x0, x1, 0, 2.6], [x0 + 4, x0 + 9, 2.6, 4.2], [x1 - 4, x1 - 3.6, 2.6, 6.6]); ship.push([x0, x1]); [x0 + 1, x0 + 2.5, x0 + 10, x0 + 11.5, x1 - 1.2].forEach(x => items.push([r2(x), 3.2])); items.push([x0 + 5.5, 4.8], [x0 + 7.5, 4.8]); }
+  });
+  // Eisdecke: Felsen zwischen den Luftlöchern; in jedem Luftloch zwei Kristalle ganz oben
+  const ceil = [];
+  if (o.ice) {
+    let x = -30; o.ice.holes.slice().sort((a, b) => a[0] - b[0]).forEach(([a, b]) => { ceil.push([x, a, S, S + 2.5]); x = b; items.push([r2((a + b) / 2 - 0.8), r2(S - 0.2)], [r2((a + b) / 2 + 0.8), r2(S - 0.2)]); });
+    ceil.push([x, 434, S, S + 2.5]); rocks.push(...ceil);
+  }
+  // Eiszapfen: oben = Unterkante der Decke bzw. des Überhangs darüber, Boden = höchster Fels darunter
+  const icicles = ice.map(([x, len]) => {
+    const cov = rocks.filter(r => r[0] < x - 0.2 && r[1] > x + 0.2), top = Math.min(...cov.filter(r => r[2] > 1).map(r => r[2]));
+    return [x, top, len, Math.max(0, ...cov.filter(r => r[3] < top - len).map(r => r[3]))];
   });
   const inRock = (x, y, m) => rocks.some(r => x > r[0] - m && x < r[1] + m && y > r[2] - m && y < r[3] + m);
   const gates = [136, 262];
@@ -1520,7 +1713,8 @@ function seaLevel(o) {
   [[10, S - 1.2], [64, S - 1.2], [140, S - 1.2], [236, S - 1.2], [300, S - 1.2]].forEach(([x, y]) => { if (!inRock(x, y, 0.7)) items.push([x, r2(y)], [x + 1, r2(y)]); }); // Extra-Perlen ganz oben
   for (let x = 377; x < 390; x += 3) items.push([x, 0.6]);
   return {
-    n: o.n, id: o.id, theme: o.theme, len: 404, end: 397, swim: true, surf: S, trees: [], clouds: [], items: items.filter(([x, y]) => !inRock(x, y, 0.35)), rocks, flow, vents, ship,
+    n: o.n, id: o.id, theme: o.theme, len: 404, end: 397, swim: true, surf: o.ice ? S + 0.7 : S, trees: [], clouds: [], items: items.filter(([x, y]) => !inRock(x, y, 0.35)), rocks, flow, vents, ship,
+    iceY: o.ice ? S : undefined, holes: o.ice ? o.ice.holes : undefined, ceil: o.ice ? ceil : undefined, icicles: icicles.length ? icicles : undefined,
     hearts: o.hearts, mon: o.mon, gates, arena: [374, 392], boss: o.boss, names: o.names, text: o.text
   };
 }
@@ -2303,6 +2497,10 @@ function monster(type, d, skin) {
     riffMon(g, body, type, r, R);
   } else if (skin === 'tief') {
     tiefMon(g, body, type, r, R);
+  } else if (skin === 'eis') {
+    eisMon(g, body, type, r, R);
+  } else if (skin === 'pol') {
+    polMon(g, body, type, r, R);
   } else {
     body.add(ball(r, col, { seg: 16 }));
     // Fell: nur hinten, seitlich und oben (das Gesicht vorne bleibt frei)
@@ -2350,6 +2548,7 @@ function poseMon(g, m, t) {
   if (sleep) {
     g.body.scale.set(1.15, 0.7, 1.15); g.eyes.forEach((e, i) => { e.scale.y = (i % 2 ? 0.01 : e.scale.x * 0.15); }); g.hi.forEach(h => { h.visible = false; });
     if (g.flower) g.flower.scale.setScalar(1); if (g.gull) { g.body.rotation.z = 0; g.wings.forEach(w => { w.rotation.z = w.side * -0.5; }); }
+    if (g.belly) { g.body.rotation.z = 0; g.body.position.y = g.r0; g.feet.forEach(f => { f.visible = true; }); } if (g.frostG) g.frostG.material.opacity = 0.1;
     if (g.spikes) g.spikes.scale.setScalar(0.2); if (g.warnG) g.warnG.material.opacity = 0; if (g.glowS) g.glowS.material.opacity = 0.2;
     g.zzz.position.y = m.h * 0.7 + 0.3 + Math.sin(t * 2) * 0.1; g.zzz.material.opacity = 0.6 + Math.sin(t * 3) * 0.3; g.rotation.y = 0; return;
   }
@@ -2376,11 +2575,16 @@ function poseMon(g, m, t) {
   if (g.tents) g.tents.forEach(x => { x.rotation.z = Math.sin(t * 4 + x.ph) * 0.35; x.rotation.x = Math.cos(t * 3 + x.ph) * 0.25; });
   if (g.claws) g.claws.forEach((c, i) => { c.rotation.z = (i ? 1 : -1) * (0.4 + Math.abs(Math.sin(t * 5 + m.id)) * 0.4); });
   if (g.whirl) g.whirl.rotation.y = t * 9;
+  if (g.spin) g.spin.rotation.z = t * 1.5 + m.id;
+  if (g.flake) g.flake.rotation.z = t * 0.8;
+  if (g.frostG) g.frostG.material.opacity = m.warn ? 0.55 + Math.sin(t * 20) * 0.35 : 0.2;
+  if (g.snowb) g.snowb.visible = !((m.ft || 0) < 0.4);
   if (g.cap && m.type === 'fast') g.cap.rotation.y = t * 9;
   if (g.cap && m.type === 'jumper') g.cap.scale.y = 1 + Math.max(0, (m.vy || 0) / 9) * 0.25 - (m.jy < 0.05 ? 0.2 : 0);
   g.rotation.y = (m.vx || 0) > 0 ? 0.3 : (m.vx || 0) < 0 ? -0.3 : 0;
   if (g.cheeks && m.ph !== 'rest') g.rotation.y = m.dir * 0.45;
   if (g.flipX) { if (m.vx) g.fdir = m.vx > 0 ? 1 : -1; g.body.scale.x *= g.fdir || -1; g.rotation.y = 0; }
+  if (g.belly) { const sl = Math.abs(m.vx || 0) > 0.5; g.body.rotation.z = sl ? -Math.sign(m.vx) * 1.35 : 0; g.body.position.y = sl ? g.r0 * 0.82 : g.r0; g.feet.forEach(f => { f.visible = !sl; }); if (sl) g.rotation.y = 0; }
   if (g.my0) g.mouth.scale.y = g.my0 * (m.state === 'charge' ? 1.8 : 1);
   if (g.gull) {
     // Sturzmöwe: gleitet mit langsamem Flügelschlag; vor dem Sturz zappelt sie und kreischt (Schnabel auf), im Sturz kippt sie nach vorn
@@ -2413,6 +2617,8 @@ function bossModel(type, withBody) {
   if (type === 'tenta') return tentaModel();
   if (type === 'plustro') return plustroModel();
   if (type === 'funzel') return funzelModel(withBody === 'light');
+  if (type === 'narvo') return narvoModel();
+  if (type === 'wuchtel') return wuchtelModel();
   const g = monster('big', { h: 1.9, col: 0xff7ac8 }); return bossDeco(g, 1.9, 1.0, 1);
 }
 // Knorz, der alte Knorrbaum: Stamm mit Gesicht, Wurzeln, kahle Äste mit trockenem Laub (entzaubert wird es grün)
@@ -2636,6 +2842,166 @@ function funzelModel(withLight) {
   if (withLight) { g.lampL = new T.PointLight(0xfff0a0, 6, 9, 1.4); g.lampL.position.copy(bulb.position); body.add(g.lampL); }
   g.r0 = 0;
   return bossDeco(g, 1.6, 1.6, 1.05);
+}
+/* ---------- Eisland (Land 10 unter dem Eis, Land 11 Eisschollen) ---------- */
+// Eiskristall (Land 10) und Polarbeeren (Land 11), geteilte Geometrie
+let ICR = null;
+function iceCrystal() {
+  if (!ICR) ICR = { b: new T.CylinderGeometry(0.1, 0.1, 0.22, 6), c: new T.ConeGeometry(0.1, 0.13, 6), m: K.mat(0xbff4ff, { e: 0x3a9ad0, ei: 0.5 }), h: new T.BoxGeometry(0.025, 0.16, 0.02), mh: new T.MeshBasicMaterial({ color: 0xffffff }) };
+  const g = new T.Group(), k = new T.Group(); g.add(k); k.add(new T.Mesh(ICR.b, ICR.m));
+  [1, -1].forEach(s => { const c = new T.Mesh(ICR.c, ICR.m); c.position.y = s * 0.175; if (s < 0) c.rotation.x = Math.PI; k.add(c); });
+  const h = new T.Mesh(ICR.h, ICR.mh); h.position.set(-0.04, 0.02, 0.088); k.add(h); k.rotation.z = 0.25; return g;
+}
+let PB = null;
+function polarBerry() {
+  if (!PB) PB = { b: new T.SphereGeometry(0.095, 10, 8), m: K.mat(0xe0304e, { e: 0x601020, ei: 0.3 }), l: new T.SphereGeometry(1, 6, 4), ml: K.mat(0x3a9a4a), h: new T.SphereGeometry(0.025, 5, 4), mh: new T.MeshBasicMaterial({ color: 0xffffff }) };
+  const g = new T.Group();
+  [[-0.08, -0.05], [0.08, -0.05], [0, 0.08]].forEach(([x, y]) => { const b = new T.Mesh(PB.b, PB.m); b.position.set(x, y, 0); g.add(b); const h = new T.Mesh(PB.h, PB.mh); h.position.set(x - 0.03, y + 0.04, 0.08); g.add(h); });
+  [-1, 1].forEach(s => { const l = new T.Mesh(PB.l, PB.ml); l.scale.set(0.1, 0.035, 0.05); l.position.set(s * 0.07, 0.18, 0); l.rotation.z = s * 0.5; g.add(l); });
+  return g;
+}
+// kleine Schneeflocke aus drei Stäben (Frostqualle, Schneeflocken-Schwarm)
+function flake(s, col) { const g = new T.Group(), m = K.mat(col || 0xffffff, { e: 0x6ab0e0, ei: 0.3 }); for (let i = 0; i < 3; i++) { const a = new T.Mesh(new T.BoxGeometry(s, s * 0.09, s * 0.09), m); a.rotation.z = i * Math.PI / 3; g.add(a); for (const e of [-1, 1]) { const t = new T.Mesh(new T.BoxGeometry(s * 0.22, s * 0.07, s * 0.07), m); t.position.set(Math.cos(i * Math.PI / 3) * e * s * 0.36, Math.sin(i * Math.PI / 3) * e * s * 0.36, 0); t.rotation.z = i * Math.PI / 3 + Math.PI / 2; g.add(t); } } return g; }
+// Walross (Walrösschen, Wuchtel): rundlich, Schnurrbart-Backen, Stoßzähne, Flossen
+function walrus(g, body, r, col, dark) {
+  const b = ball(r, col, { seg: 16 }); b.scale.set(r * 1.2, r * 0.95, r * 1.0); body.add(b);
+  addFace(g, body, r * 0.95, r * 0.28); g.mouth.visible = false;
+  [-1, 1].forEach(s => {
+    body.add(at(ell(r * 0.3, r * 0.22, r * 0.2, 0xf2e2c8, { line: false }), s * r * 0.2, -r * 0.04, r * 0.84));
+    const t = tm(new T.ConeGeometry(r * 0.07, r * 0.55, 6), 0xfffaf0); t.rotation.x = Math.PI; t.position.set(s * r * 0.17, -r * 0.42, r * 0.84); body.add(t);
+    for (let k = 0; k < 3; k++) body.add(at(ball(r * 0.025, 0x5a3a2a, { line: false, seg: 4 }), s * r * (0.12 + k * 0.08), -r * (0.0 + k * 0.03), r * 1.02));
+  });
+  body.add(at(ball(r * 0.1, 0x3a2a24, { seg: 8 }), 0, r * 0.1, r * 0.97));
+  g.feet = [-1, 1].map(s => { const f = at(ell(r * 0.36, r * 0.1, r * 0.3, dark), s * r * 0.8, r * 0.1, 0.25); f.rotation.y = s * 0.4; g.add(f); return f; });
+  body.position.y = r * 0.95;
+}
+// Monster unter dem Eis: Eisfisch, Frostqualle, Eisigel, Robbenmonster, Schneeflocken-Schwarm
+function eisMon(g, body, type, r, R) {
+  body.position.y = r;
+  if (type === 'fast') {
+    const b = ball(r, 0x8ad8ff, { seg: 16 }); b.scale.set(1.3 * r, 0.8 * r, 0.7 * r); body.add(b);
+    body.add(at(ell(r * 0.9, r * 0.38, r * 0.3, 0xeefaff, { line: false }), r * 0.1, -r * 0.38, r * 0.46));
+    addFace(g, body, r * 0.76, 0.05 * r); g.eyes.forEach(e => { e.position.x += r * 0.35; }); g.hi.forEach(e => { e.position.x += r * 0.35; }); g.mouth.position.x += r * 0.42;
+    const fm = K.mat(0xd8f6ff, { t: 0.85 });
+    const tail = tm(new T.ConeGeometry(r * 0.55, r * 0.7, 4), fm); tail.rotation.z = -Math.PI / 2; tail.scale.set(1, 1, 0.3); tail.position.x = -r * 1.5; body.add(tail);
+    const fin = tm(new T.ConeGeometry(r * 0.35, r * 0.6, 3), fm); fin.scale.z = 0.3; fin.position.set(-r * 0.1, r * 0.8, 0); fin.rotation.z = 0.6; body.add(fin);
+    for (let i = 0; i < 4; i++) body.add(at(ball(r * 0.06, 0xffffff, { line: false, seg: 5 }), -r * 0.6 + i * r * 0.32, r * 0.42, r * 0.5));
+    g.flipX = true; return;
+  }
+  if (type === 'frost') {
+    if (!CAPG) CAPG = new T.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    const bell = tm(CAPG, K.mat(0xbff6ff, { e: 0x40a8d8, ei: 0.5, t: 0.82 })); bell.scale.set(r * 1.05, r * 1.1, r * 1.05); body.add(bell);
+    body.add(at(tm(new T.CylinderGeometry(r * 1.06, r * 0.95, r * 0.12, 16), K.mat(0x9fe0f8, { t: 0.85 }), { line: false }), 0, 0, 0));
+    addFace(g, body, r * 1.0, r * 0.42);
+    g.flake = flake(r * 0.9); g.flake.position.set(0, r * 1.35, 0); body.add(g.flake);
+    g.tents = []; for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, t = tm(new T.CylinderGeometry(r * 0.05, r * 0.015, r * 1.3, 4), K.mat(0xe0f8ff, { t: 0.8 }), { line: false }); t.geometry.translate(0, -r * 0.65, 0); t.position.set(Math.cos(a) * r * 0.6, -r * 0.05, Math.sin(a) * r * 0.6); t.ph = i; body.add(t); g.tents.push(t); }
+    g.frostG = glowSprite('rgba(150,230,255,1)', r * 4.2, 0.2); g.frostG.position.y = r * 1.1; g.add(g.frostG);
+    body.position.y = r * 1.1; return;
+  }
+  if (type === 'spiky') {
+    body.add(ball(r * 0.85, 0x7fc0f0, { seg: 14 })); body.add(at(ell(r * 0.6, r * 0.45, r * 0.4, 0xeaf8ff, { line: false }), 0, -r * 0.12, r * 0.5));
+    addFace(g, body, r * 0.85, 0);
+    g.spikes = spikeBall(r * 0.85, 26, r * 0.7, 0xf0fcff, true); g.spkU = true; body.add(g.spikes);
+    g.warnG = glowSprite('rgba(140,220,255,1)', r * 3, 0); g.warnG.position.y = r; g.add(g.warnG);
+    g.feet = [-1, 1].map(s => { const f = at(ell(r * 0.22, r * 0.1, r * 0.25, 0x4a7ab0), s * r * 0.35, r * 0.1, 0.05); g.add(f); return f; });
+    body.position.y = r * 0.9; return;
+  }
+  if (type === 'charger') {
+    // Robbenmonster: graue Robbe mit Flecken, Schnurrhaaren und Flossen
+    const col = 0x7a8a9e, b = ball(r, col, { seg: 16 }); b.scale.set(r * 1.15, r * 0.9, r * 1.0); body.add(b);
+    body.add(at(ell(r * 0.72, r * 0.5, r * 0.42, 0xd0dae4, { line: false }), 0, -r * 0.32, r * 0.56));
+    for (let i = 0; i < 6; i++) { const a = i * 1.7 + 0.6; body.add(at(ball(r * 0.09, 0x5a6a7e, { line: false, seg: 5 }), Math.cos(a) * r * 0.9, r * 0.35 + Math.sin(i * 2.1) * r * 0.25, -Math.abs(Math.sin(a)) * r * 0.55)); }
+    addFace(g, body, r * 0.92, r * 0.16); g.my0 = g.mouth.scale.y;
+    body.add(at(ball(r * 0.11, 0x2a2a34, { seg: 8 }), 0, -r * 0.02, r * 0.95));
+    [-1, 1].forEach(s => { for (let k = 0; k < 2; k++) { const w = new T.Mesh(new T.BoxGeometry(r * 0.45, r * 0.025, r * 0.025), K.mat(0xffffff)); w.position.set(s * r * 0.36, -r * 0.06 - k * r * 0.08, r * 0.9); w.rotation.z = s * (0.12 - k * 0.22); body.add(w); } });
+    [-1, 1].forEach(s => { const f = at(ell(r * 0.42, r * 0.1, r * 0.26, 0x5a6a7e), s * r * 1.05, -r * 0.35, 0.1); f.rotation.z = -s * 0.6; body.add(f); });
+    [-1, 1].forEach(s => { const f = at(ell(r * 0.3, r * 0.08, r * 0.2, 0x5a6a7e), s * r * 0.25, -r * 0.6, -r * 0.95); f.rotation.y = s * 0.6; body.add(f); });
+    return;
+  }
+  // Schneeflocken-Schwarm (Teiler): weiße Flauschkugel, Schneeflocken kreisen herum
+  body.add(ball(r * 0.8, 0xf6fbff, { seg: 14 }));
+  for (let i = 0, n = 0; i < 60 && n < 10; i++) { const a = R() * Math.PI * 2, b = (R() - 0.3) * 1.4, x = Math.cos(a) * Math.cos(b), y = Math.sin(b), z = Math.sin(a) * Math.cos(b); if (z > -0.1 && y < 0.6) continue; n++; body.add(at(ball(r * 0.28, 0xffffff, { seg: 8, line: false }), x * r * 0.72, y * r * 0.72, z * r * 0.72)); }
+  addFace(g, body, r * 0.8, 0);
+  const sp = new T.Group(); for (let i = 0; i < 6; i++) { const f = flake(r * 0.42); const a = i / 6 * Math.PI * 2; f.position.set(Math.cos(a) * r * 1.2, Math.sin(a) * r * 1.2, -0.05); sp.add(f); } body.add(sp); g.spin = sp;
+}
+// Monster auf den Eisschollen: Rutschpinguin, Schneeballwerfer, Sturmmöwe, Eisrobbe, Walrösschen
+function polMon(g, body, type, r, R) {
+  body.position.y = r;
+  if (type === 'diver') { seaMon(g, body, 'diver', r, R); return; }
+  if (type === 'fast') {
+    body.add(ell(r * 0.8, r * 1.0, r * 0.75, 0x23283a, { seg: 16 }));
+    body.add(at(ell(r * 0.6, r * 0.8, r * 0.42, 0xffffff, { line: false }), 0, -r * 0.08, r * 0.42));
+    addFace(g, body, r * 0.75, r * 0.32); g.mouth.visible = false;
+    const beak = tm(new T.ConeGeometry(r * 0.12, r * 0.36, 6), 0xffa63a); beak.rotation.x = Math.PI / 2; beak.position.set(0, r * 0.18, r * 0.86); body.add(beak);
+    [-1, 1].forEach(s => { const w = at(ell(r * 0.17, r * 0.6, r * 0.35, 0x23283a), s * r * 0.8, -r * 0.05, 0); w.rotation.z = s * 0.25; body.add(w); });
+    g.feet = [-1, 1].map(s => { const f = at(ell(r * 0.2, r * 0.06, r * 0.28, 0xffa63a), s * r * 0.3, r * 0.05, 0.12); g.add(f); return f; });
+    g.belly = true; return;
+  }
+  if (type === 'thrower') {
+    // Schneeballwerfer: kleiner weißer Yeti mit hellblauem Gesicht und einem Schneeball in der Hand
+    body.add(ball(r * 0.85, 0xf4f8ff, { seg: 14 }));
+    for (let i = 0, n = 0; i < 60 && n < 12; i++) { const a = R() * Math.PI * 2, b = (R() - 0.3) * 1.4, x = Math.cos(a) * Math.cos(b), y = Math.sin(b), z = Math.sin(a) * Math.cos(b); if (z > -0.1 && y < 0.6) continue; n++; body.add(at(ball(r * 0.3, 0xffffff, { seg: 8, line: false }), x * r * 0.78, y * r * 0.78, z * r * 0.78)); }
+    body.add(at(ell(r * 0.58, r * 0.52, r * 0.3, 0xa8d8f0, { line: false }), 0, r * 0.02, r * 0.64));
+    addFace(g, body, r * 0.88, r * 0.02);
+    [-1, 1].forEach(s => { const h = at(tm(new T.ConeGeometry(r * 0.1, r * 0.32, 6), 0xd8c8a8), s * r * 0.45, r * 0.82, 0); h.rotation.z = -s * 0.4; body.add(h); });
+    [-1, 1].forEach(s => { const a = at(ell(r * 0.18, r * 0.4, r * 0.18, 0xffffff), s * r * 0.88, -r * 0.1, 0.1); a.rotation.z = s * 0.5; body.add(a); });
+    g.snowb = at(ball(r * 0.24, 0xffffff, { seg: 10 }), r * 1.02, r * 0.28, 0.2); body.add(g.snowb);
+    g.feet = [-1, 1].map(s => { const f = at(ell(r * 0.24, r * 0.12, r * 0.28, 0xd8e4f0), s * r * 0.38, r * 0.1, 0.1); g.add(f); return f; });
+    return;
+  }
+  if (type === 'fish') {
+    // Eisrobbe: weißes Robbenbaby mit großen dunklen Augen; zeigt nach +x (wird beim Springen gespiegelt und gekippt)
+    const b = ball(r, 0xf2f6fa, { seg: 16 }); b.scale.set(1.35 * r, 0.82 * r, 0.8 * r); body.add(b);
+    addFace(g, body, r * 0.8, 0.08 * r); g.eyes.forEach(e => { e.position.x += r * 0.42; }); g.hi.forEach(e => { e.position.x += r * 0.42; }); g.mouth.position.x += r * 0.48;
+    body.add(at(ball(r * 0.1, 0x2a2a34, { seg: 8 }), r * 0.42, -r * 0.05, r * 0.82));
+    [-1, 1].forEach(s => { const f = at(ell(r * 0.38, r * 0.08, r * 0.2, 0xd8e0e8), -r * 1.45, 0, s * r * 0.22); f.rotation.y = s * 0.5; body.add(f); });
+    [-1, 1].forEach(s => { const f = at(ell(r * 0.3, r * 0.08, r * 0.18, 0xd8e0e8), r * 0.25, -r * 0.6, s * r * 0.5); f.rotation.x = s * 0.5; body.add(f); });
+    body.position.y = 0; g.fishy = true;
+    g.bub = new T.Group(); for (let i = 0; i < 6; i++) { const s = new T.Mesh(sph(6), K.mat(0xe8f8ff, { t: 0.8 })); s.scale.setScalar(0.06 + (i % 3) * 0.03); s.ph = i * 1.1; g.bub.add(s); } g.add(g.bub);
+    return;
+  }
+  walrus(g, body, r, 0x9a6a4a, 0x7a5236);
+}
+// Narvo, der verzauberte Narwal: lang, grau-blau mit Flecken, langes gedrehtes Horn nach vorne (+x, wird zur Figur gespiegelt)
+function narvoModel() {
+  const g = new T.Group(), body = new T.Group(); g.add(body); g.body = body; g.skin = 'eis'; g.feet = [];
+  const col = 0x7f98b8; body.add(at(ell(1.35, 0.6, 0.62, col, { seg: 18 }), 0, 0.6, 0)); body.add(at(ell(1.1, 0.34, 0.5, 0xe4eef6, { line: false }), 0.1, 0.36, 0.22));
+  for (let i = 0; i < 9; i++) body.add(at(ball(0.07, 0x5a7090, { line: false, seg: 5 }), -0.9 + i * 0.22, 0.95 + Math.sin(i * 1.7) * 0.06, 0.25 + Math.cos(i * 2.3) * 0.15));
+  addFace(g, body, 0.58, 0.62); g.eyes.forEach(e => { e.position.x += 0.62; }); g.hi.forEach(e => { e.position.x += 0.62; }); g.mouth.position.x += 0.66; g.brows = true;
+  // Horn: gedreht (Kegel mit Ringen), leuchtet, wenn Narvo müde ist
+  const horn = new T.Group(); horn.position.set(1.3, 0.78, 0); body.add(horn); g.horn = horn;
+  const hc = tm(new T.ConeGeometry(0.1, 1.5, 8), 0xfff6dc); hc.rotation.z = -Math.PI / 2; hc.position.x = 0.75; horn.add(hc);
+  for (let i = 0; i < 5; i++) { const t = new T.Mesh(new T.TorusGeometry(0.085 - i * 0.015, 0.012, 4, 10), K.mat(0xd8c8a0)); t.rotation.y = Math.PI / 2; t.position.x = 0.15 + i * 0.25; horn.add(t); }
+  const tail = new T.Group(); tail.position.set(-1.3, 0.62, 0); body.add(tail); g.tail = tail;
+  [-1, 1].forEach(s => { const f = tm(new T.ConeGeometry(0.28, 0.6, 4), col); f.scale.z = 0.25; f.rotation.z = Math.PI / 2 + s * 0.55; f.position.set(-0.3, s * 0.16, 0); tail.add(f); });
+  [-1, 1].forEach(s => { const f = at(ell(0.32, 0.07, 0.18, 0x6a84a4), 0.5, 0.3, s * 0.55); f.rotation.x = s * 0.5; f.rotation.z = 0.4; body.add(f); });
+  g.r0 = 0;
+  return bossDeco(g, 1.2, 1.22, 0.9);
+}
+// Wuchtel, das Riesen-Walross: groß, braun, mit Krone
+function wuchtelModel() {
+  const g = new T.Group(), body = new T.Group(); g.add(body); g.body = body; g.skin = 'pol';
+  walrus(g, body, 0.98, 0x8a5a3e, 0x6a4430); body.scale.set(1.25, 1, 1.1);
+  g.r0 = body.position.y;
+  return bossDeco(g, 2.0, 0.95, 1.1);
+}
+// Eisscholle: unregelmäßige flache Platte, Schnee obendrauf, Oberkante bei y = 0
+let FLG = null;
+function floe(c) {
+  if (!FLG) FLG = { s: new T.CylinderGeometry(1, 0.86, 0.36, 8), t: new T.CylinderGeometry(0.96, 1, 0.08, 8), ms: K.mat(0xa8daf4), mt: K.mat(0xffffff) };
+  const g = new T.Group(), body = new T.Group(); g.add(body); g.body = body;
+  const s = new T.Mesh(FLG.s, FLG.ms); s.scale.set(c.w / 2, 1, 0.95); s.position.y = -0.2; s.rotation.y = c.i * 0.7; s.castShadow = true; body.add(s);
+  const t = new T.Mesh(FLG.t, FLG.mt); t.scale.set(c.w / 2 * 0.97, 1, 0.92); t.position.y = -0.03; t.rotation.y = c.i * 0.7; t.receiveShadow = true; body.add(t);
+  if (c.w > 2) for (let i = 0; i < 2; i++) { const k = new T.Mesh(sph(6), FLG.mt); k.scale.set(0.22, 0.1, 0.16); k.position.set((i ? 1 : -1) * c.w * 0.3, 0.0, -0.45 + i * 0.2); body.add(k); }
+  return g;
+}
+// fester Eisblock auf den Inseln (schwebt wie die Wolken), Schnee obendrauf
+function iceBlock(c, R) {
+  const g = new T.Group();
+  g.add(at(new T.Mesh(new T.BoxGeometry(c.w, 0.42, 1.4), LM(0xb8e4fa)), 0, -0.23, 0));
+  for (let i = 0; i < 3; i++) { const s = new T.Mesh(new T.DodecahedronGeometry(1, 0), LM(i % 2 ? 0xa0d4f0 : 0xc8ecff)); s.scale.set(c.w * 0.16, 0.2, 0.45); s.position.set((i / 2 - 0.5) * c.w * 0.7, -0.45 - R() * 0.05, (R() - 0.5) * 0.3); s.rotation.set(R(), R(), R()); g.add(s); }
+  g.add(at(new T.Mesh(new T.BoxGeometry(c.w * 1.02, 0.08, 1.46), LM(0xffffff)), 0, -0.02, 0));
+  g.position.set(c.x, c.y, 0); return g;
 }
 // Fels unter Wasser: Block genau in der Größe der Kollision, Klumpen vorne (innerhalb der Kanten), helle Oberkante zum Draufstellen
 let DOD = null;
@@ -2945,10 +3311,15 @@ const LT = {
   // Unter Wasser (Riff): türkises Wasser, Lichtstrahlen von oben, Korallen, Seetang, Fischschwärme, Wasseroberfläche oben
   riff: { skin: 'riff', sky: ['#1a7fc0', '#5fd0e0'], fog: [0x3aa8c8, 14, 44], light: { hi: 1.3, si: 1.5, sky: 0xc8f6ff, ground: 0x2a6a80, sun: 0xe6fcff }, back: 0x6ab8b0, ground: [0xf0dca8, 0xc8b080], rock: [0xc87a8a, 0xe08a9a, 0xb06a9a, 0xf4b8c0, 0x8a4a6a], cam: 12.5, item: () => pearl(), spark: '#e8fbff', fart: 0xbfe8ff },
   // Tiefsee: fast schwarz, Leuchtpflanzen und Leuchtfische, Höhlendecke oben, Blasenschlote, versunkenes Schiff; die Helmlampe ist das Licht
+  // Eis unter Wasser: hell, eisblau, dicke Eisdecke mit Luftlöchern (cam wie unter Wasser)
+  eis: { skin: 'eis', sky: ['#0d4f86', '#8fd4f0'], fog: [0x7cc4e4, 14, 44], light: { hi: 1.35, si: 1.3, sky: 0xe8faff, ground: 0x4a7aa0, sun: 0xeef8ff }, back: 0x8ab8d8, ground: [0xc8dcec, 0x8aa8c4], rock: [0xa8dcf8, 0xc8ecff, 0x88c4ec, 0xf0faff, 0x7ab4e0], cam: 14, item: () => iceCrystal(), spark: '#dff8ff', fart: 0xd8f4ff },
+  // Eisschollen: Polarmeer in der Dämmerung, Nordlicht, Schnee
+  pol: { skin: 'pol', sky: ['#162a5a', '#a8d0ec'], fog: [0xb8d8ee, 22, 66], light: { hi: 1.4, si: 1.6, sky: 0xe4f2ff, ground: 0x6a8aa8, sun: 0xfff0e0 }, back: 0xdcecf8, ground: [0xf6fbff, 0x9cc8e8], water: 0x2a6a9e, item: () => polarBerry(), spark: '#ff8fa8', fart: 0xeaf6ff },
   tief: { skin: 'tief', sky: ['#000206', '#04142a'], fog: [0x020c1a, 13, 32], light: { hi: 0.42, si: 0.35, sky: 0x5070b0, ground: 0x060a14, sun: 0x7090d0 }, back: 0x0a1424, ground: [0x3a3a4e, 0x24242e], rock: [0x3a3a4a, 0x4a4658, 0x2e2e3c, 0x6a6a84, 0x1e1e28], cam: 12.5, dark: true, item: () => glowStar(), spark: '#7ff0ff', fart: 0x4060a0 }
 };
 // kahler, krummer Baum (Dunkler Wald); Teile werden später zusammengebacken
 let DTG = null;
+const DODG = () => DOD || (DOD = new T.DodecahedronGeometry(1, 0));
 function deadTree(R, h, cols) {
   if (!DTG) DTG = new T.CylinderGeometry(0.75, 1, 1, 5);
   cols = cols || [0x2a211d, 0x241c1a];
@@ -2973,6 +3344,7 @@ F3.level = (el, ctx) => {
   // Boden: Kenney-Blöcke als Streifen (wandern mit); Regenbogenland: Wolkenboden, Wald: dunkel getönt
   const tileMat = L.theme === 'regen' ? LM(0xf4f6ff, { emissive: 0x404858 }) : L.theme === 'wald' ? new T.MeshLambertMaterial({ vertexColors: true, color: 0x7a8f80 }) : undefined;
   const tiles = [], SEA = !!L.swim, TIEF = L.theme === 'tief', REGEN = L.theme === 'regen', SEG = !REGEN && !!L.gaps, SUMPF = L.theme === 'sumpf', DRY = L.theme === 'dry', WUE = L.theme === 'wueste', MEER = L.theme === 'meer';
+  const RIFF = L.theme === 'riff', EIS = L.theme === 'eis', POL = L.theme === 'pol';
   // Boden mit Lücken (Sumpf: Ufer im Wasser, Trockener Wald: Schluchten): feste Stücke zwischen den Lücken, zusammengebacken
   if (SEG) {
     const parts = [], cuts = L.gaps.slice().sort((a, b) => a[0] - b[0]); let x = -24;
@@ -2991,7 +3363,12 @@ F3.level = (el, ctx) => {
       segs.forEach(([a, b]) => [a, b].forEach((x, k) => { if (x < -20 || x > L.len) return; for (let i = 0; i < 4; i++) { const s = new T.Mesh(new T.DodecahedronGeometry(1, 0), LM(i % 2 ? 0xd8c090 : 0xb8a080)); s.scale.set(0.25 + R() * 0.2, 0.15 + R() * 0.1, 0.25); s.position.set(x + (k ? -1 : 1) * (0.2 + R() * 0.6), 0.02, -1.5 + R() * 4.5); parts.push(s); } }));
       if (L.arena) for (let x = L.arena[0] - 1; x < L.arena[1] + 1.5; x += 0.42) parts.push(at(new T.Mesh(new T.BoxGeometry(0.38, 0.1, 3.6), LM(Math.round(x / 0.42) % 2 ? 0xb07a44 : 0x9a6a3a)), x, 0.03, 0.4));
     }
-    bakeChunks(scene, parts, bakeMat(0), { recv: true });
+    // Eisschollen: Schneehügel und Eisbrocken am Inselrand
+    if (POL) {
+      segs.forEach(([a, b]) => [a, b].forEach((x, k) => { if (x < -20 || x > L.len) return; for (let i = 0; i < 4; i++) { const s2 = new T.Mesh(new T.DodecahedronGeometry(1, 0), LM(i % 2 ? 0xd8f0ff : 0xb8e0f8)); s2.scale.set(0.25 + R() * 0.2, 0.18 + R() * 0.12, 0.25); s2.position.set(x + (k ? -1 : 1) * (0.2 + R() * 0.6), 0.02, -1.5 + R() * 4.5); parts.push(s2); } }));
+      for (let x2 = -20; x2 < L.len + 20; x2 += 1.5 + R() * 2.5) { if (L.gaps.some(g => x2 > g[0] - 1 && x2 < g[1] + 1)) continue; const m = new T.Mesh(sph(8), LM(0xffffff)); m.scale.set(0.5 + R() * 0.7, 0.15 + R() * 0.15, 0.4 + R() * 0.3); m.position.set(x2, 0, R() < 0.6 ? -1.2 - R() * 1.6 : 2.2 + R() * 1.2); parts.push(m); }
+    }
+    bakeChunks(scene, parts, bakeMat(POL ? 0x283848 : 0), { recv: true });
   }
   // Treibsand: dunklere Flecken mit langsam drehenden Wirbeln
   const sandFx = [];
@@ -3022,14 +3399,32 @@ F3.level = (el, ctx) => {
   if (SEA) {
     // Unter Wasser: Sandboden, Felsen genau wie die Kollision, Riff: Korallen, Seetang, ferne Felsen; Tiefsee: Röhrenwürmer, Leuchtpflanzen, Basaltsäulen, Höhlendecke
     if (!DOD) DOD = new T.DodecahedronGeometry(1, 0);
-    const parts = [], deco = [], kelps = [], glows = [], RK = TH.rock, S = L.surf;
+    const parts = [], deco = [], kelps = [], glows = [], ceilP = [], RK = TH.rock, S = L.surf;
     for (let s = -24; s < L.len + 26; s += 20) parts.push(at(new T.Mesh(new T.BoxGeometry(20, 0.25, 9), LM(TH.ground[0])), s + 10, -0.125, 1.2), at(new T.Mesh(new T.BoxGeometry(20, 3, 9), LM(TH.ground[1])), s + 10, -1.75, 1.2));
-    for (let x = -20; x < L.len + 20; x += 0.7 + R() * 0.9) { const rp = new T.Mesh(new T.BoxGeometry(0.06, 0.02, 1.2 + R() * 1.6), LM(TIEF ? 0x30303e : 0xe0c890)); rp.position.set(x, 0.005, -1.5 + R() * 4.5); rp.rotation.y = (R() - 0.5) * 0.4; parts.push(rp); }
-    for (let x = -20; x < L.len + 20; x += 1.5 + R() * 2.5) { const st = new T.Mesh(DOD, LM(TIEF ? 0x2a2a36 : (R() < 0.5 ? 0xd8c8b0 : 0xb8a890))); st.scale.set(0.12 + R() * 0.15, 0.08 + R() * 0.08, 0.12 + R() * 0.12); st.position.set(x, 0.02, R() < 0.5 ? 1.6 + R() * 2.2 : -1.4 - R() * 2); parts.push(st); }
+    for (let x = -20; x < L.len + 20; x += 0.7 + R() * 0.9) { const rp = new T.Mesh(new T.BoxGeometry(0.06, 0.02, 1.2 + R() * 1.6), LM(TIEF ? 0x30303e : EIS ? 0xb0c8dc : 0xe0c890)); rp.position.set(x, 0.005, -1.5 + R() * 4.5); rp.rotation.y = (R() - 0.5) * 0.4; parts.push(rp); }
+    for (let x = -20; x < L.len + 20; x += 1.5 + R() * 2.5) { const st = new T.Mesh(DOD, LM(TIEF ? 0x2a2a36 : EIS ? (R() < 0.5 ? 0xd0e4f0 : 0xa8c4d8) : (R() < 0.5 ? 0xd8c8b0 : 0xb8a890))); st.scale.set(0.12 + R() * 0.15, 0.08 + R() * 0.08, 0.12 + R() * 0.12); st.position.set(x, 0.02, R() < 0.5 ? 1.6 + R() * 2.2 : -1.4 - R() * 2); parts.push(st); }
     const inShip = r => (L.ship || []).some(([a, b]) => r[0] >= a - 0.01 && r[1] <= b + 0.01); // das Schiff malt wreck() selbst
-    L.rocks.forEach(r => { if (!inShip(r)) parts.push(seaRock(r, R, RK, S)); });
+    const CEIL = L.ceil || [], IY = L.iceY || S; // Eisdecke malt der Eis-Teil selbst
+    L.rocks.forEach(r => { if (!inShip(r) && !CEIL.includes(r)) parts.push(seaRock(r, R, RK, IY)); });
     (L.ship || []).forEach(([a, b]) => parts.push(wreck(a, b, R)));
-    if (!TIEF) {
+    if (EIS) {
+      // Eisdecke: hinten durchgehend, vorne mit Luftlöchern; unten Buckel, oben Schnee. In den Löchern Licht und Wasseroberfläche
+      const iceM = 0xd4f0ff, holes = L.holes || [];
+      for (let x = -30; x < L.len + 30; x += 20) { ceilP.push(at(new T.Mesh(new T.BoxGeometry(20, 2.6, 34), LM(iceM)), x + 10, IY + 1.3, -20)); ceilP.push(at(new T.Mesh(new T.BoxGeometry(20, 0.25, 34), LM(0xffffff)), x + 10, IY + 2.7, -20)); }
+      CEIL.forEach(r => { const a = Math.max(r[0], -30), b = Math.min(r[1], L.len + 30); for (let x = a; x < b; x += 20) { const e = Math.min(b, x + 20); ceilP.push(at(new T.Mesh(new T.BoxGeometry(e - x, 2.6, 7.2), LM(iceM)), (x + e) / 2, IY + 1.3, 0.4)); ceilP.push(at(new T.Mesh(new T.BoxGeometry(e - x, 0.25, 7.2), LM(0xffffff)), (x + e) / 2, IY + 2.7, 0.4)); }
+        for (let x = a + 0.3; x < b - 0.3; x += 0.6 + R() * 0.9) { const k = new T.Mesh(DOD, LM(R() < 0.5 ? 0xbfe6fa : 0xe4f6ff)); const rr = 0.18 + R() * 0.25; k.scale.set(rr * 1.4, rr * 0.6, rr); k.position.set(x, IY - rr * 0.2, 1.1 + R() * 0.4); ceilP.push(k); } });
+      holes.forEach(([a, b]) => { [a, b].forEach((x, k) => { const e = new T.Mesh(new T.BoxGeometry(0.3, 2.6, 7.3), LM(0xeefaff)); e.position.set(x + (k ? 0.12 : -0.12), IY + 1.3, 0.4); ceilP.push(e); });
+        const sky = new T.Mesh(new T.PlaneGeometry(b - a + 0.6, 7.2).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0xeaf8ff, fog: false })); sky.position.set((a + b) / 2, IY + 2.75, 0.4); scene.add(sky);
+        const wa = new T.Mesh(new T.PlaneGeometry(b - a, 7.2).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xa8ecff, transparent: true, opacity: 0.55, side: T.DoubleSide, depthWrite: false })); wa.position.set((a + b) / 2, L.surf, 0.4); scene.add(wa); seaFx.holeW = (seaFx.holeW || []).concat(wa); });
+      // Eiskristall-Gruppen am Boden, Eissäulen und Eiswände dahinter, wenig blasser Tang
+      const xtal = (h, col) => { const g = new T.Group(); for (let k = 0; k < 4; k++) { const hh = h * (0.5 + R() * 0.6), c = new T.Mesh(new T.CylinderGeometry(0.07 + R() * 0.05, 0.1 + R() * 0.05, hh, 6), LM(col)); c.position.set((R() - 0.5) * 0.4, hh / 2, (R() - 0.5) * 0.3); c.rotation.set((R() - 0.5) * 0.7, 0, (R() - 0.5) * 0.7); g.add(c); const tip = new T.Mesh(new T.ConeGeometry(0.1, 0.18, 6), LM(col)); tip.position.copy(c.position).add(new T.Vector3(0, hh / 2 + 0.08, 0).applyEuler(c.rotation)); tip.rotation.copy(c.rotation); g.add(tip); } return g; };
+      for (let x = -20; x < L.len + 20; x += 1.2 + R() * 1.8) { const c = xtal(0.6 + R() * 1.2, R() < 0.5 ? 0xbfeeff : 0xe0f6ff); c.position.set(x, 0, -1.6 - R() * 4.5); deco.push(c); }
+      for (let x = -20; x < L.len + 20; x += 3 + R() * 3) { const c = xtal(0.3 + R() * 0.3, 0xd8f4ff); c.position.set(x, 0, 1.8 + R() * 1.8); deco.push(c); }
+      L.rocks.forEach(r => { if (r[3] >= IY || CEIL.includes(r)) return; const n = Math.max(1, Math.round((r[1] - r[0]) / 1.6)); for (let i = 0; i < n; i++) { const c = xtal(0.3 + R() * 0.3, 0xe8f8ff); c.position.set(r[0] + (i + 0.5) * (r[1] - r[0]) / n, r[3], -0.85); deco.push(c); } });
+      for (let x = -20; x < L.len + 20; x += 2.5 + R() * 3) { const k = kelp(R, 1 + R() * 2, R() < 0.5 ? 0x5a9a8a : 0x7ab0a0); k.position.set(x, 0, -2.6 - R() * 5); kelps.push(k); }
+      for (let x = -30; x < L.len + 40; x += 4 + R() * 6) { const h = 4 + R() * 5, c = new T.Mesh(new T.CylinderGeometry(0.5 + R() * 0.7, 0.8 + R() * 0.8, h, 6), LM(R() < 0.5 ? 0x9ccbe8 : 0xb4dcf2)); c.position.set(x, h / 2 - 0.5, -8 - R() * 8); deco.push(c); }
+      for (let x = -30; x < L.len + 40; x += 6 + R() * 8) { const s2 = new T.Mesh(DOD, LM(R() < 0.5 ? 0x88bcdc : 0x9ac8e4)); s2.scale.set(3 + R() * 4, 2 + R() * 4, 2.5); s2.position.set(x, 0, -16 - R() * 8); deco.push(s2); }
+    } else if (RIFF) {
       for (let x = -20; x < L.len + 20; x += 0.9 + R() * 1.6) { const c = coral(R, 0.9 + R() * 1.1); c.position.set(x, 0, -1.6 - R() * 4.5); deco.push(c); }
       for (let x = -20; x < L.len + 20; x += 2.5 + R() * 3) { const c = coral(R, 0.35 + R() * 0.25); c.position.set(x, 0, 1.8 + R() * 1.8); deco.push(c); }
       L.rocks.forEach(r => { if (r[3] >= S) return; const n = Math.max(1, Math.round((r[1] - r[0]) / 1.4)); for (let i = 0; i < n; i++) { const c = coral(R, 0.4 + R() * 0.3); c.position.set(r[0] + (i + 0.5) * (r[1] - r[0]) / n, r[3], -0.85); deco.push(c); } });
@@ -3046,27 +3441,29 @@ F3.level = (el, ctx) => {
       for (let s = -24; s < L.len + 26; s += 20) parts.push(at(new T.Mesh(new T.BoxGeometry(20, 3, 12), LM(0x1a1a24)), s + 10, S + 1.5, -1.5));
       for (let x = -20; x < L.len + 20; x += 0.8 + R() * 1.4) { const front = R() < 0.3, h = front ? 0.2 + R() * 0.3 : 0.4 + R() * 1.0, c = new T.Mesh(new T.ConeGeometry(0.12 + R() * 0.15, h, 5), LM(0x24242e)); c.rotation.x = Math.PI; c.position.set(x, S - h / 2 + 0.02, front ? 1.6 + R() : -1.5 - R() * 4); parts.push(c); if (R() < 0.3) { const d = new T.Mesh(sph(5), new T.MeshBasicMaterial({ color: GC[0] })); d.scale.setScalar(0.05); d.position.set(x, S - h, c.position.z); glows.push(d); } }
     }
-    bakeChunks(scene, parts, bakeMat(TIEF ? 0x04050a : 0x082028), { cast: true, recv: true });
-    bakeChunks(scene, deco, bakeMat(TIEF ? 0x04050a : 0x0a2830));
+    bakeChunks(scene, parts, bakeMat(TIEF ? 0x04050a : EIS ? 0x183448 : 0x082028), { cast: true, recv: true });
+    if (ceilP.length) bakeChunks(scene, ceilP, bakeMat(0x2a4a60), { recv: true }); // Eisdecke: kein Schatten auf alles darunter
+    bakeChunks(scene, deco, bakeMat(TIEF ? 0x04050a : EIS ? 0x1a3a50 : 0x0a2830));
     if (kelps.length) { const km = bakeMat(0x0a2a20); km.onBeforeCompile = sh => { sh.uniforms.uT = SW_U; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n float sw = max(0.0, transformed.y); transformed.x += sin(uT * 1.3 + transformed.x * 0.7 + transformed.z) * 0.07 * sw; transformed.z += cos(uT * 1.1 + transformed.x * 0.5) * 0.03 * sw;'); }; bakeChunks(scene, kelps, km); }
     if (glows.length) { seaFx.glowMat = new T.MeshBasicMaterial({ vertexColors: true }); bakeChunks(scene, glows, seaFx.glowMat); }
-    // Wasseroberfläche von unten (Riff), Lichtstrahlen
-    if (!TIEF) {
+    // Wasseroberfläche von unten (Riff), Lichtstrahlen; unter dem Eis nur unter den Luftlöchern
+    const rayTex = () => { const c = document.createElement('canvas'); c.width = 32; c.height = 128; const x2 = c.getContext('2d'), gv = x2.createLinearGradient(0, 0, 0, 128); gv.addColorStop(0, 'rgba(255,255,255,1)'); gv.addColorStop(1, 'rgba(255,255,255,0)'); x2.fillStyle = gv; x2.fillRect(0, 0, 32, 128);
+      x2.globalCompositeOperation = 'destination-in'; const gh = x2.createLinearGradient(0, 0, 32, 0); gh.addColorStop(0, 'rgba(0,0,0,0)'); gh.addColorStop(0.5, 'rgba(0,0,0,1)'); gh.addColorStop(1, 'rgba(0,0,0,0)'); x2.fillStyle = gh; x2.fillRect(0, 0, 32, 128); return new T.CanvasTexture(c); };
+    if (EIS) { const tex = rayTex(); (L.holes || []).forEach(([a, b]) => { for (let k = 0; k < 2; k++) { const m = new T.Mesh(new T.PlaneGeometry(1.2 + k * 0.8, 9), new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.1, depthWrite: false, blending: T.AdditiveBlending, color: 0xe8fcff, fog: false })); m.position.set((a + b) / 2 + 0.5 + k * 0.8, L.iceY - 4.2, -1.2 - k * 2.5); m.rotation.z = 0.22; m.ph = a; scene.add(m); seaFx.holeRays = (seaFx.holeRays || []).concat(m); } }); }
+    if (RIFF) {
       seaFx.surf = K.water(100, 40, 0xa8f0ff, { seg: 30, op: 0.55 }); seaFx.surf.material.side = T.DoubleSide; seaFx.surf.receiveShadow = false; seaFx.surf.position.set(0, S + 0.2, -6); scene.add(seaFx.surf);
-      const c = document.createElement('canvas'); c.width = 32; c.height = 128; const x2 = c.getContext('2d'), gv = x2.createLinearGradient(0, 0, 0, 128); gv.addColorStop(0, 'rgba(255,255,255,1)'); gv.addColorStop(1, 'rgba(255,255,255,0)'); x2.fillStyle = gv; x2.fillRect(0, 0, 32, 128);
-      x2.globalCompositeOperation = 'destination-in'; const gh = x2.createLinearGradient(0, 0, 32, 0); gh.addColorStop(0, 'rgba(0,0,0,0)'); gh.addColorStop(0.5, 'rgba(0,0,0,1)'); gh.addColorStop(1, 'rgba(0,0,0,0)'); x2.fillStyle = gh; x2.fillRect(0, 0, 32, 128);
-      const tex = new T.CanvasTexture(c);
+      const tex = rayTex();
       for (let i = 0; i < 7; i++) { const m = new T.Mesh(new T.PlaneGeometry(1.2 + R() * 1.6, 12), new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.15, depthWrite: false, blending: T.AdditiveBlending, color: 0xd8fbff, fog: false })); m.bx = i * 5.5 - 17; m.bz = -1.8 - R() * 6; m.rotation.z = 0.25; m.ph = R() * 6; scene.add(m); seaFx.rays.push(m); }
     }
     // Blasen ringsum (steigen auf), Fischschwärme
     { const c = document.createElement('canvas'); c.width = c.height = 32; const x2 = c.getContext('2d'); x2.strokeStyle = 'rgba(255,255,255,0.95)'; x2.lineWidth = 3; x2.beginPath(); x2.arc(16, 16, 12, 0, Math.PI * 2); x2.stroke(); x2.fillStyle = 'rgba(255,255,255,0.25)'; x2.fill(); x2.fillStyle = 'rgba(255,255,255,0.9)'; x2.beginPath(); x2.arc(11, 11, 3, 0, Math.PI * 2); x2.fill(); seaFx.bubTex = new T.CanvasTexture(c); }
-    const N = 70, bp = new Float32Array(N * 3); for (let i = 0; i < N; i++) bp.set([R() * 36 - 18, R() * S, -3 + R() * 6], i * 3);
+    const BT = L.iceY || S, N = 70, bp = new Float32Array(N * 3); for (let i = 0; i < N; i++) bp.set([R() * 36 - 18, R() * BT, -3 + R() * 6], i * 3);
     const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.BufferAttribute(bp, 3));
     seaFx.bubbles = new T.Points(bg, new T.PointsMaterial({ size: 0.16, map: seaFx.bubTex, transparent: true, depthWrite: false, color: TIEF ? 0x9fd0ff : 0xffffff, opacity: TIEF ? 0.45 : 0.8 })); seaFx.bubbles.frustumCulled = false; scene.add(seaFx.bubbles);
     for (let i = 0; i < 6; i++) {
-      const cols = TIEF ? [0x7ff8ff, 0xff8af0, 0xb8ff7a] : [0xffd23f, 0xff7a5a, 0x5ad8ff, 0xffffff], c = cols[i % cols.length], sch = [];
+      const cols = TIEF ? [0x7ff8ff, 0xff8af0, 0xb8ff7a] : EIS ? [0xffffff, 0x9fe8ff, 0x5ab8e8] : [0xffd23f, 0xff7a5a, 0x5ad8ff, 0xffffff], c = cols[i % cols.length], sch = [];
       for (let k = 0; k < 7; k++) { const f = new T.Group(), mt = TIEF ? new T.MeshBasicMaterial({ color: c }) : LM(c), b = new T.Mesh(sph(7), mt); b.scale.set(0.16, 0.08, 0.05); f.add(b); const tl = new T.Mesh(new T.ConeGeometry(0.07, 0.12, 3), mt); tl.rotation.z = Math.PI / 2; tl.position.x = -0.2; f.add(tl); f.position.set((k % 4) * 0.45 - (k > 3 ? 0.2 : 0), Math.floor(k / 4) * 0.3 + Math.sin(k) * 0.1, (k % 3) * 0.2); sch.push(f); }
-      const m = bake(sch, TIEF ? new T.MeshBasicMaterial({ vertexColors: true }) : bakeMat(0x102030)); m.bx = R() * 50 - 25; m.by = 1.5 + R() * (S - 3); m.bz = -3 - R() * 7; m.sp = (R() < 0.5 ? -1 : 1) * (0.6 + R() * 0.8); m.ph = R() * 6; if (m.sp < 0) m.scale.x = -1; scene.add(m); seaFx.schools.push(m);
+      const m = bake(sch, TIEF ? new T.MeshBasicMaterial({ vertexColors: true }) : bakeMat(0x102030)); m.bx = R() * 50 - 25; m.by = 1.5 + R() * (BT - 3); m.bz = -3 - R() * 7; m.sp = (R() < 0.5 ? -1 : 1) * (0.6 + R() * 0.8); m.ph = R() * 6; if (m.sp < 0) m.scale.x = -1; scene.add(m); seaFx.schools.push(m);
     }
     // Strömungen: Striche ziehen in Strömungsrichtung; Blasenschlote: glühender Schlot, Blasensäule
     (L.flow || []).forEach(f => {
@@ -3081,6 +3478,8 @@ F3.level = (el, ctx) => {
       const g2 = new T.BufferGeometry(); g2.setAttribute('position', new T.BufferAttribute(bp2, 3));
       const pts = new T.Points(g2, new T.PointsMaterial({ size: 0.24, map: seaFx.bubTex, transparent: true, depthWrite: false, color: 0xe8f8ff, opacity: 0.85 })); pts.position.x = v[0]; pts.frustumCulled = false; scene.add(pts); seaFx.vents.push({ v, pts, g });
     });
+    // Eiszapfen (einzeln, sie wackeln und fallen)
+    if (L.icicles) { const im = K.mat(0xdff6ff, { e: 0x5a9ac8, ei: 0.35 }); seaFx.ice = L.icicles.map(([x, top, len]) => { const g = new T.Group(), c = new T.Mesh(new T.ConeGeometry(0.2, len, 6), im); c.rotation.x = Math.PI; c.position.y = -len / 2; g.add(c); const c2 = new T.Mesh(new T.ConeGeometry(0.1, len * 0.55, 5), im); c2.rotation.x = Math.PI; c2.position.set(0.17, -len * 0.27, 0.05); g.add(c2); g.position.set(x, top, 0); scene.add(g); return g; }); }
   } else if (REGEN) {
 
     // Ein riesiger Regenbogen über einem Wolkenmeer. Unten Regen, oben über den Regenwolken scheint die Sonne.
@@ -3187,6 +3586,23 @@ F3.level = (el, ctx) => {
       const gl = glowSprite('rgba(255,240,150,1)', 3.2, 0.8); gl.position.y = 5.7; lh.add(gl); lh.gl = gl; lh.position.set(hx, 0, -3.2); scene.add(lh); movers.lh = lh;
     }
     for (let i = 0; i < 12; i++) { const c = cloudPuff(1 + R() * 0.8); c.position.set(R() * L.len, 8 + R() * 4, -16 - R() * 10); c.sp = 0.2 + R() * 0.3; scene.add(noShadow(c)); sky.push(c); }
+  } else if (POL) {
+    // Eisberge, ferne Schneeberge, kleine Schollen im Hintergrund, Iglu, Nordlicht, Schnee
+    const parts = [], onIsl = x => FL.groundAt(L, x) > -50 && FL.groundAt(L, x - 1.5) > -50 && FL.groundAt(L, x + 1.5) > -50;
+    const berg = (x, z, s2) => { const g = new T.Group(); for (let k = 0; k < 3; k++) { const m = new T.Mesh(DODG(), LM(k ? 0xe8f6ff : 0xffffff)); m.scale.set(s2 * (1.2 - k * 0.3), s2 * (1.6 - k * 0.3), s2 * 0.8); m.position.set((k - 1) * s2 * 0.7, s2 * (0.5 + k * 0.3) - 0.6, (R() - 0.5) * s2 * 0.4); m.rotation.set(R() * 0.5, R() * 3, R() * 0.5); g.add(m); } g.position.set(x, -0.3, z); return g; };
+    for (let x = -20; x < L.len + 40; x += 8 + R() * 10) parts.push(berg(x, -12 - R() * 10, 1.5 + R() * 2));
+    for (let x = -30; x < L.len + 60; x += 12 + R() * 12) { const h = 6 + R() * 7, m = new T.Mesh(new T.ConeGeometry(4 + R() * 4, h, 6), LM(R() < 0.5 ? 0xe4f2fc : 0xcfe6f6)); m.position.set(x, h / 2 - 0.5, -34 - R() * 6); parts.push(m); }
+    for (let x = -10; x < L.len + 10; x += 3 + R() * 4) { const m = new T.Mesh(new T.CylinderGeometry(1, 0.9, 0.2, 7), LM(0xf4fbff)); m.scale.set(0.6 + R() * 1.2, 1, 0.5 + R() * 0.6); m.position.set(x, -0.25, -3.5 - R() * 7); m.rotation.y = R() * 3; parts.push(m); }
+    for (let x = 30; x < L.len; x += 60 + R() * 40) { if (!onIsl(x)) continue; const ig = new T.Group(), dome = new T.Mesh(new T.SphereGeometry(1.1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), LM(0xffffff)); ig.add(dome); const door = new T.Mesh(new T.CylinderGeometry(0.4, 0.4, 0.8, 10, 1, false, 0, Math.PI).rotateX(Math.PI / 2), LM(0xeef8ff)); door.position.set(0, 0, 1.0); ig.add(door); ig.add(at(new T.Mesh(new T.CircleGeometry(0.3, 10, 0, Math.PI), LM(0x3a4a5a)), 0, 0, 1.41)); for (let k = 0; k < 3; k++) { const ring = new T.Mesh(new T.TorusGeometry(1.1 * Math.cos(k * 0.45 + 0.3), 0.02, 3, 16), LM(0xc8e0f0)); ring.rotation.x = Math.PI / 2; ring.position.y = 1.1 * Math.sin(k * 0.45 + 0.3); ig.add(ring); } ig.position.set(x, 0, -2.6); parts.push(ig); }
+    bakeChunks(scene, parts, bakeMat(0x283c50));
+    // Nordlicht: wehende Bänder am Himmel (grün bis lila), leuchten selbst
+    { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x2 = c.getContext('2d'), gv = x2.createLinearGradient(0, 0, 0, 64); gv.addColorStop(0, 'rgba(170,90,255,0)'); gv.addColorStop(0.35, 'rgba(150,110,255,0.7)'); gv.addColorStop(0.75, 'rgba(90,255,170,0.9)'); gv.addColorStop(1, 'rgba(90,255,170,0)'); x2.fillStyle = gv; x2.fillRect(0, 0, 4, 64); const tex = new T.CanvasTexture(c);
+      for (let i = 0; i < 3; i++) { const g = new T.PlaneGeometry(70, 7 + i * 2, 28, 1), m = new T.Mesh(g, new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false })); m.bz = -42 - i * 6; m.by = 10.5 + i * 3; m.ph = i * 2; m.bx = (i - 1) * 18; m.y0 = Float32Array.from(g.attributes.position.array); scene.add(m); seaFx.aurora = (seaFx.aurora || []).concat(m); } }
+    // Schneeflocken um die Kamera
+    { const N2 = 160, sp2 = new Float32Array(N2 * 3); for (let i = 0; i < N2; i++) sp2.set([R() * 36 - 18, R() * 12, -6 + R() * 10], i * 3); const g2 = new T.BufferGeometry(); g2.setAttribute('position', new T.BufferAttribute(sp2, 3));
+      const c = document.createElement('canvas'); c.width = c.height = 16; const x2 = c.getContext('2d'), gr = x2.createRadialGradient(8, 8, 1, 8, 8, 8); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x2.fillStyle = gr; x2.fillRect(0, 0, 16, 16);
+      seaFx.snow = new T.Points(g2, new T.PointsMaterial({ size: 0.13, map: new T.CanvasTexture(c), transparent: true, depthWrite: false, opacity: 0.9 })); seaFx.snow.frustumCulled = false; scene.add(seaFx.snow); }
+    for (let i = 0; i < 8; i++) { const c = cloudPuff(1 + R() * 0.8, 0xe8eef8, 0x5a6a80); c.position.set(R() * L.len, 9 + R() * 4, -18 - R() * 10); c.sp = 0.2 + R() * 0.3; scene.add(noShadow(c)); sky.push(c); }
   } else if (DRY) {
     // kahle braune Bäume, Herbstbäume weit hinten, Stümpfe, Steine, trockene Büsche, Staub, Hügel
     const dead = [], dryM = new T.MeshLambertMaterial({ vertexColors: true, color: 0xc8a060 });
@@ -3224,6 +3640,7 @@ F3.level = (el, ctx) => {
     if (c.lily) { const g = lilyPad(c); g.position.set(c.x, c.y - 0.03, 0); g.rotation.y = R() * 0.6 - 0.3; scene.add(g); lilies.push({ c, g }); return; }
     if (SUMPF) { plat.push(mossLog(c)); return; }
     if (WUE) { plat.push(rockSlab(c, R)); return; }
+    if (POL) { if (c.bob) { const g = floe(c); g.position.set(c.x, c.y, 0); scene.add(g); rafts.push({ c, g, s: { x: c.x, y: c.y, w: c.w, bob: true, tilt: c.tilt, drift: c.drift, ph: c.ph, ci: c.i } }); } else plat.push(iceBlock(c, R)); return; }
     if (MEER) { if (c.bob) { const g = raft(c); g.position.set(c.x, c.y, 0); scene.add(g); rafts.push({ c, g, s: { x: c.x, y: c.y, w: c.w, bob: true, drift: c.drift, ph: c.ph } }); } else plat.push(pier(c)); return; }
     if (DRY) { const b = dryBranch(c, ci % 2 ? 1 : -1, c.brittle); trunks.push(b.trunk); if (c.brittle) { b.arm.traverse(x => { if (x.isMesh) x.castShadow = true; }); scene.add(b.arm); brittles.push({ c, g: b.arm }); } else plat.push(b.arm); return; }
     const g = new T.Group(), n = Math.max(2, Math.round(c.w / 0.9));
@@ -3234,7 +3651,7 @@ F3.level = (el, ctx) => {
       g.traverse(x => { if (x.isMesh) { x.castShadow = true; x.receiveShadow = true; } }); scene.add(g); springs.push({ c, g, sq: 0 });
     } else plat.push(g);
   });
-  if (plat.length) bakeChunks(scene, plat, bakeMat(SUMPF || DRY || WUE || MEER ? 0 : 0x8a9ab0), { cast: true, recv: true });
+  if (plat.length) bakeChunks(scene, plat, bakeMat(POL ? 0x203040 : SUMPF || DRY || WUE || MEER ? 0 : 0x8a9ab0), { cast: true, recv: true });
   if (trunks.length) bakeChunks(scene, trunks, bakeMat(0));
   // Sammeldinge, Herzen
   const items = st.items.map(it => { const g = TH.item(); g.position.set(it.x, it.y, 0); scene.add(g); return g; });
@@ -3250,7 +3667,7 @@ F3.level = (el, ctx) => {
   const shots = [], iceM = K.mat(0xeaf6ff, { e: 0x6a90c0, ei: 0.35 }), shotSh = new T.MeshBasicMaterial({ color: 0x1a1830, transparent: true, opacity: 0.3, depthWrite: false });
   const acornM = K.mat(0xc8904a), capM = K.mat(0x6a4a2a);
   // Schüsse: Hagel, Eichel, Wassertropfen (Spuckqualle), Seestern (Tentakula)
-  const dropM = K.mat(0x7fd0ff, { e: 0x2a80d0, ei: 0.4, t: 0.85 }), starM = K.mat(0xff9a3a, { e: 0xa04a00, ei: 0.3 });
+  const snowM = K.mat(0xffffff, { e: 0x8ab0d0, ei: 0.3 }), dropM = K.mat(0x7fd0ff, { e: 0x2a80d0, ei: 0.4, t: 0.85 }), starM = K.mat(0xff9a3a, { e: 0xa04a00, ei: 0.3 });
   let STARG = null;
   const getShot = i => {
     if (!shots[i]) {
@@ -3258,7 +3675,8 @@ F3.level = (el, ctx) => {
       b.cap = new T.Mesh(new T.SphereGeometry(1.05, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), capM); b.cap.position.y = 0.35; b.cap.scale.set(1, 0.6, 1); b.add(b.cap);
       if (!STARG) { const s = new T.Shape(); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 + Math.PI / 2, r = k % 2 ? 0.12 : 0.3; if (k) s.lineTo(Math.cos(a) * r, Math.sin(a) * r); else s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } s.closePath(); STARG = new T.ExtrudeGeometry(s, { depth: 0.08, bevelEnabled: false }); STARG.translate(0, 0, -0.04); }
       g.star = tm(STARG, starM); g.add(g.star);
-      g.spike = tm(new T.ConeGeometry(0.07, 0.34, 5), K.mat(0xfff0c0)); g.add(g.spike); scene.add(g, sh); g.sh = sh; shots[i] = g;
+      g.spike = tm(new T.ConeGeometry(0.07, 0.34, 5), K.mat(0xfff0c0)); g.add(g.spike);
+      g.icic = tm(new T.ConeGeometry(0.17, 0.75, 6), K.mat(0xdff6ff, { e: 0x5a9ac8, ei: 0.35 })); g.icic.rotation.x = Math.PI; g.icic.position.y = 0.2; g.add(g.icic); scene.add(g, sh); g.sh = sh; shots[i] = g;
     }
     return shots[i];
   };
@@ -3267,7 +3685,7 @@ F3.level = (el, ctx) => {
   const getFart = i => { if (!farts[i]) { const c = new T.Group(); [[0, 0, 0.35], [0.3, 0.12, 0.25], [-0.28, 0.08, 0.27], [0.05, 0.3, 0.22]].forEach(b => { const s = new T.Mesh(new T.IcosahedronGeometry(b[2], 1), fartMat); s.position.set(b[0], b[1], 0); c.add(s); }); scene.add(c); farts[i] = c; } return farts[i]; };
   // Endgegner, Schüsse (Flauschkugeln bzw. Sporenkugeln), Blitze mit Schatten
   let boss = null; if (st.boss) { boss = bossModel(st.boss.type, TH.dark ? 'light' : undefined); boss.bs = boss.body.scale.toArray(); boss.position.set(st.boss.x, st.boss.y, 0); boss.rotation.y = -0.4; scene.add(boss); }
-  const spore = L.theme === 'wald', wc = spore ? [0xb48cff, 0xd8c0ff, 0x8a5cff, 'rgba(170,120,255,1)'] : MEER ? [0x8fd8ff, 0xf0fbff, 0x3a9ae0, 'rgba(140,210,255,1)'] : [0xff7ac8, 0xffb3de, 0xff3fa8, 'rgba(255,120,200,1)'];
+  const spore = L.theme === 'wald', wc = spore ? [0xb48cff, 0xd8c0ff, 0x8a5cff, 'rgba(170,120,255,1)'] : MEER ? [0x8fd8ff, 0xf0fbff, 0x3a9ae0, 'rgba(140,210,255,1)'] : POL ? [0xeaf6ff, 0xffffff, 0x8ac0e8, 'rgba(200,235,255,1)'] : [0xff7ac8, 0xffb3de, 0xff3fa8, 'rgba(255,120,200,1)'];
   const waves = [];
   const getWave = i => {
     if (!waves[i]) {
@@ -3313,6 +3731,16 @@ F3.level = (el, ctx) => {
     tongue.bar = new T.Mesh(new T.CylinderGeometry(0.11, 0.11, 1, 8).rotateZ(Math.PI / 2).translate(0.5, 0, 0), tm2); tongue.add(tongue.bar);
     tongue.tip = ball(0.22, tm2, { seg: 10 }); tongue.add(tongue.tip); tongue.visible = false; scene.add(tongue);
   }
+  // Frostqualle: Eissäulen (tauchen auf und tauen); Narvo: Warnstrich quer durch die Arena
+  const frzM = K.mat(0xc8f2ff, { e: 0x4a9ac8, ei: 0.3, t: 0.78 }), frzG = new T.BoxGeometry(1, 1, 1), frz = [];
+  const getFrz = i => { if (!frz[i]) { const g = new T.Group(), b = new T.Mesh(frzG, frzM); b.position.y = 0.5; g.add(b); for (let k = 0; k < 3; k++) { const c = new T.Mesh(new T.ConeGeometry(0.16, 0.4, 5), frzM); c.position.set((k - 1) * 0.22, 1.05, (k % 2) * 0.15); g.add(c); } g.b = b; scene.add(g); frz[i] = g; } return frz[i]; };
+  let lane = null;
+  if (st.boss && st.boss.type === 'narvo') {
+    lane = new T.Group(); const w = L.arena[1] - L.arena[0];
+    lane.band = new T.Mesh(new T.PlaneGeometry(w, 1), new T.MeshBasicMaterial({ color: 0xff8a8a, transparent: true, opacity: 0.15, depthWrite: false })); lane.add(lane.band);
+    lane.line = new T.Mesh(new T.PlaneGeometry(w, 0.1), new T.MeshBasicMaterial({ color: 0xff3a5a, transparent: true, opacity: 0.9, depthWrite: false })); lane.line.position.z = 0.01; lane.add(lane.line);
+    lane.position.set((L.arena[0] + L.arena[1]) / 2, 0, 0.8); lane.visible = false; scene.add(lane);
+  }
   // Figur (Drehpunkt in der Mitte für den Salto)
   const piv = new T.Group(); scene.add(piv);
   const fig = K.char(ctx.char, ctx.wear); fig.position.y = -0.55; piv.add(fig);
@@ -3339,7 +3767,7 @@ F3.level = (el, ctx) => {
       const a0 = L.arena[0], a1 = L.arena[1], need = Math.abs(p.x - B.x) + 5, tanH = Math.tan(cam.fov * Math.PI / 360) * Math.max(0.5, cam.aspect);
       tx = Math.max(a0 + 3, Math.min(a1 - 3, (p.x + B.x) / 2)); td = Math.max(Math.max(11, CAMD), Math.min(18, need / (2 * tanH))); ty = 2.6 + Math.max(0, p.y - 2, B.y - 1.5) * 0.5;
     }
-    if (SEA) ty = L.surf / 2 + 0.2 + (p.y + 0.5 - L.surf / 2) * 0.3; // unter Wasser: fast die ganze Wassersäule im Bild
+    if (SEA) ty = L.iceY ? 4.9 + (p.y + 0.5 - 4.4) * 0.12 : L.surf / 2 + 0.2 + (p.y + 0.5 - L.surf / 2) * 0.3; // unter Wasser: fast die ganze Wassersäule im Bild (unter dem Eis auch die Luftlöcher)
     const k = Math.min(1, dt * 3.2); camX += (tx - camX) * k; camY += (ty - camY) * k; camD += (td - camD) * Math.min(1, dt * 1.5);
     cam.position.set(camX, camY + 0.6, camD); cam.lookAt(camX, camY - 0.5, 0);
     Lt.sun.position.set(camX + 4, camY + 8, 7); Lt.sun.target.position.set(camX, camY - 2, 0);
@@ -3362,7 +3790,7 @@ F3.level = (el, ctx) => {
       SW_U.value = tt;
       if (seaFx.surf) { seaFx.surf.position.x = camX; seaFx.surf.tick(tt); }
       seaFx.rays.forEach(m => { m.position.set(camX + m.bx + Math.sin(tt * 0.2 + m.ph) * 1.2, L.surf - 5.2, m.bz); m.material.opacity = 0.11 + Math.sin(tt * 0.7 + m.ph) * 0.05; });
-      { const b = seaFx.bubbles, a = b.geometry.attributes.position, v = a.array; b.position.x = camX; for (let i = 0; i < v.length; i += 3) { v[i + 1] += (0.5 + (i % 5) * 0.12) * dt; v[i] += Math.sin(tt * 2 + i) * 0.003; if (v[i + 1] > L.surf) v[i + 1] = 0; } a.needsUpdate = true; b.material.opacity = (TIEF ? 0.45 : 0.8) * (1 - dk * 0.7); }
+      { const b = seaFx.bubbles, a = b.geometry.attributes.position, v = a.array, top = L.iceY || L.surf; b.position.x = camX; for (let i = 0; i < v.length; i += 3) { v[i + 1] += (0.5 + (i % 5) * 0.12) * dt; v[i] += Math.sin(tt * 2 + i) * 0.003; if (v[i + 1] > top) v[i + 1] = 0; } a.needsUpdate = true; b.material.opacity = (TIEF ? 0.45 : 0.8) * (1 - dk * 0.7); }
       seaFx.schools.forEach(m => { m.bx += m.sp * dt; if (m.bx > 28) m.bx -= 56; if (m.bx < -28) m.bx += 56; m.position.set(camX + m.bx, m.by + Math.sin(tt * 0.8 + m.ph) * 0.3, m.bz); });
       seaFx.flows.forEach(w => {
         const f = w.f, vis = f[1] > camX - 20 && f[0] < camX + 20; w.ln.visible = vis; if (!vis) return;
@@ -3375,9 +3803,21 @@ F3.level = (el, ctx) => {
       bubT -= dt; if (bubT <= 0) { bubT = 1.1 + Math.random() * 0.6; emitBub(1); }
       bubs.forEach(b => { if (!b.visible) return; b.life += dt; b.position.y += (0.9 + b.s * 8) * dt; b.position.x += Math.sin(tt * 6 + b.s * 90) * 0.004; b.scale.setScalar(b.s * (1 + b.life * 0.3)); if (b.life > 3.5 || b.position.y > L.surf) b.visible = false; });
       if (gear && gear.glow) gear.glow.material.opacity = 0.7 + Math.sin(tt * 2) * 0.1;
+      // Eis: Lichtstrahlen unter den Luftlöchern, Eiszapfen wackeln, fallen, wachsen nach
+      if (seaFx.holeRays) seaFx.holeRays.forEach(m => { m.visible = Math.abs(m.position.x - camX) < 22; m.material.opacity = 0.09 + Math.sin(tt * 0.8 + m.ph) * 0.03; });
+      if (seaFx.ice) L.icicles.forEach(([x, top, len], i) => {
+        const g = seaFx.ice[i], s2 = st.ice[i], vis = Math.abs(x - camX) < 18; g.visible = vis; if (!vis) return;
+        const ph = s2 ? s2.ph : 'hang';
+        if (ph === 'gone') { const k = (s2.t - (FL.PHYS.ICE_BACK - 0.8)) / 0.8; g.visible = k > 0; g.position.set(x, top, 0); g.scale.set(1, Math.max(0.01, k), 1); g.rotation.z = 0; return; }
+        g.scale.set(1, 1, 1); g.position.set(x, top + (ph === 'fall' ? s2.y : 0), 0); g.rotation.z = ph === 'warn' ? Math.sin(tt * 45) * 0.12 : 0;
+      });
     }
+    st.frz.forEach((f, i) => { const g = getFrz(i), r = f.r, h = r[3] - r[2], k = Math.min(1, (FL.MON.frost.hold - f.t) / 0.2, f.t / 0.3); g.visible = true; g.position.set((r[0] + r[1]) / 2, r[2], 0); g.b.scale.set(r[1] - r[0], h * Math.max(0.05, k), 1.1); g.children.forEach((c, j) => { if (j) { c.visible = k > 0.9; c.position.y = h * k - 0.1; } }); });
+    for (let i = st.frz.length; i < frz.length; i++) frz[i].visible = false;
+    if (seaFx.aurora) seaFx.aurora.forEach(m => { m.position.set(camX * 0.7 + m.bx, m.by, m.bz); const a = m.geometry.attributes.position, v = a.array; for (let i = 0; i < v.length; i += 3) v[i + 1] = m.y0[i + 1] + Math.sin(m.y0[i] * 0.12 + tt * 0.5 + m.ph) * 2.2 + Math.sin(m.y0[i] * 0.31 + tt * 0.9) * 0.6; a.needsUpdate = true; m.material.opacity = 0.42 + Math.sin(tt * 0.6 + m.ph) * 0.15; });
+    if (seaFx.snow) { const b = seaFx.snow, a = b.geometry.attributes.position, v = a.array; b.position.set(camX, camY - 4, 0); for (let i = 0; i < v.length; i += 3) { v[i + 1] -= (0.6 + (i % 7) * 0.08) * dt; v[i] += Math.sin(tt + i) * 0.004; if (v[i + 1] < 0) v[i + 1] += 12; } a.needsUpdate = true; }
     // Flöße schaukeln (und kippen leicht), treibende fahren hin und her
-    rafts.forEach(r => { const vis = Math.abs(r.c.x - camX) < 20; r.g.visible = vis; if (!vis) return; r.g.position.set(FL.supX(st, r.s), FL.supY(st, r.s), 0); r.g.body.rotation.z = Math.sin(st.t * FL.PHYS.BOB_W + r.c.ph + 1.2) * 0.05; r.g.body.rotation.x = Math.sin(st.t * 1.7 + r.c.ph) * 0.03; });
+    rafts.forEach(r => { const vis = Math.abs(r.c.x - camX) < 20; r.g.visible = vis; if (!vis) return; r.g.position.set(FL.supX(st, r.s), FL.supY(st, r.s), 0); r.g.body.rotation.z = r.c.tilt ? -(st.tilt[r.c.i] || 0) * FL.PHYS.TILT_A + Math.sin(st.t * FL.PHYS.BOB_W + r.c.ph + 1.2) * 0.02 : Math.sin(st.t * FL.PHYS.BOB_W + r.c.ph + 1.2) * 0.05; r.g.body.rotation.x = Math.sin(st.t * 1.7 + r.c.ph) * 0.03; });
     sandFx.forEach(s => { s.rings.rotation.y = tt * 0.6; });
     winds.forEach(w => {
       const vis = w.b > camX - 20 && w.a < camX + 20; w.ln.visible = vis; w.pole.sock.rotation.y = Math.sin(tt * 3) * 0.15; w.pole.sock.rotation.z = Math.sin(tt * 7) * 0.05; if (!vis) return;
@@ -3408,7 +3848,9 @@ F3.level = (el, ctx) => {
     st.mons.forEach((m, i) => { const g = mons[i]; const vis = Math.abs(m.x - camX) < 18; g.visible = vis; if (!vis) return; g.position.set(m.x, m.y, 0); poseMon(g, m, tt); });
     for (let i = st.mons.length; i < mons.length; i++) mons[i].visible = false;
     st.shots.forEach((s, i) => { const g = getShot(i), b = g.ball; g.visible = g.sh.visible = true; g.position.set(s.x, s.y, 0); g.rotation.z = tt * 6; const ac = s.k === 'acorn', sf = s.k === 'star', dr = s.k === 'drop'; g.star.visible = sf; b.visible = !sf; b.material = ac ? acornM : dr ? dropM : iceM; const k = dr ? 1.2 : 1; b.scale.set(0.17 * k * (ac ? 0.85 : 1), 0.17 * k * (ac ? 1.15 : 1), 0.17 * k * (ac ? 0.85 : 1)); b.cap.visible = ac; const gy = FL.groundAt(L, s.x); g.sh.visible = gy > -50; g.sh.position.set(s.x, gy + 0.03, 0); const near = Math.max(0, 1 - (s.y - gy) / 3); g.sh.scale.setScalar(0.5 + near * 0.6); g.sh.material.opacity = 0.15 + near * 0.3;
-      const sp = s.k === 'spike'; g.spike.visible = sp; if (sp) { b.visible = false; g.sh.visible = false; g.rotation.z = Math.atan2(s.vy, s.vx) - Math.PI / 2; } });
+      const sp = s.k === 'spike'; g.spike.visible = sp; if (sp) { b.visible = false; g.sh.visible = false; g.rotation.z = Math.atan2(s.vy, s.vx) - Math.PI / 2; }
+      if (s.k === 'snow') { b.material = snowM; b.scale.setScalar(0.17 * 1.35); }
+      const ic = s.k === 'icicle'; g.icic.visible = ic; if (ic) { b.visible = false; g.rotation.z = s.wait > 0 ? Math.sin(tt * 45) * 0.12 : 0; } });
     for (let i = st.shots.length; i < shots.length; i++) shots[i].visible = shots[i].sh.visible = false;
     st.clouds.forEach((c, i) => { const g = getFart(i); g.visible = true; g.position.set(c.x, c.y, 0.1); g.scale.setScalar(0.8 + (2.2 - c.t) * 0.25); });
     for (let i = st.clouds.length; i < farts.length; i++) farts[i].visible = false;
@@ -3481,6 +3923,14 @@ F3.level = (el, ctx) => {
         const jw = B.state === 'snap' ? -0.75 : B.state === 'aim' ? -0.3 : free ? -0.15 + Math.sin(tt * 6) * 0.1 : -0.06; boss.jaw.rotation.z += (jw - boss.jaw.rotation.z) * Math.min(1, dt * 12);
         boss.body.position.y = B.state === 'lure' || free ? Math.sin(tt * 2.5) * 0.08 : 0;
       }
+      if (boss.horn) {
+        // Narvo: schaut in Schwimmrichtung, Schwanz schlägt (beim Stoß schnell), Horn leuchtet, wenn er müde ist; Warnstrich vor dem Stoß
+        const dir = B.state === 'aim' || B.state === 'dash' || B.state === 'swim' ? (B.dir || -1) : (st.p.x > B.x ? 1 : -1);
+        boss.body.scale.x *= dir > 0 ? 1 : -1; boss.rotation.y = free ? -0.2 : -0.15 * dir;
+        boss.tail.rotation.y = Math.sin(tt * (B.state === 'dash' ? 22 : 5)) * 0.4; boss.body.rotation.z = B.state === 'dash' ? 0 : Math.sin(tt * 2) * 0.05;
+        boss.glow.position.set(dir * 1.9, 0.8, 0); boss.arrow.position.x = 0;
+        if (lane) { const on = B.state === 'aim'; lane.visible = on; if (on) { const yy = B.ly + B.h / 2, bl = Math.sin(tt * 22) > 0; lane.position.y = yy; lane.band.scale.y = B.h; lane.line.material.opacity = bl ? 0.95 : 0.35; lane.band.material.opacity = 0.12 + Math.min(1, B.t / FL.BOSS.narvo.aim) * 0.15; } }
+      }
       // Quabbel: Zunge; Maul auf, wenn sie gleich kommt
       if (tongue) { const on = (B.tl || 0) > 0.05; tongue.visible = on; if (on) { tongue.position.set(B.x + B.dir * FL.BOSS.quabbel.w * 0.35, 0.7, 0.55); tongue.bar.scale.set(B.tl, 1, 1); tongue.tip.position.x = B.tl; tongue.scale.x = B.dir; } if (B.state === 'aim' || B.state === 'lick') boss.mouth.scale.y = 0.4; }
       if (boss.green) { boss.green.visible = free; boss.dry.visible = !free; boss.body.rotation.z += ((tired || hit ? 0.16 : 0) - boss.body.rotation.z) * Math.min(1, dt * 5); }
@@ -3531,8 +3981,16 @@ F3.level = (el, ctx) => {
     else if (e.type === 'pop') sparks(scene, A, new T.Vector3(e.x, (e.y || 0) + 0.2, 0.4), 7, '#a07850', 0.9);
     else if (e.type === 'spring') { let best = null; springs.forEach(s => { if (!best || Math.abs(s.c.x - e.x) < Math.abs(best.c.x - e.x)) best = s; }); if (best) best.sq = 1; sparks(scene, A, v, 6, '#ff8fc8', 0.8); }
     else if (e.type === 'split') floatText(scene, A, 'Plopp!', new T.Vector3(e.x, e.y + 1.4, 0.3), '#8a6ad8');
-    else if (e.type === 'crack') sparks(scene, A, new T.Vector3(e.x, e.y + 0.15, 0.3), 5, '#dff2ff', 0.5);
+    else if (e.type === 'crack') { const big = e.k === 'snow' || e.k === 'icicle'; sparks(scene, A, new T.Vector3(e.x, e.y + 0.15, 0.3), big ? 9 : 5, e.k === 'snow' ? '#ffffff' : '#dff2ff', big ? 0.9 : 0.5); }
     else if (e.type === 'blow') floatText(scene, A, 'Puuh!', new T.Vector3(e.x, e.y + 1.5, 0.3), '#4a8ad8');
+    else if (e.type === 'air') { emitBub(3); if ((said.air || 0) < 3) { said.air = (said.air || 0) + 1; floatText(scene, A, 'Luft!', new T.Vector3(e.x, e.y + 0.5, 0.4), '#2a8ad8'); } }
+    else if (e.type === 'wobble') { if (!said.wob) { said.wob = 1; floatText(scene, A, 'Wackel!', new T.Vector3(e.x, e.y - 0.6, 0.4), '#3a7ab8'); } }
+    else if (e.type === 'shatter') sparks(scene, A, new T.Vector3(e.x, e.y + 0.15, 0.4), 10, '#e8fbff', 1.1);
+    else if (e.type === 'freeze') { sparks(scene, A, new T.Vector3(e.x, e.y - 0.5, 0.4), 8, '#bfefff', 0.9); if ((said.frz || 0) < 2) { said.frz = (said.frz || 0) + 1; floatText(scene, A, 'Brrr!', new T.Vector3(e.x, e.y + 0.9, 0.4), '#3a8ac8'); } }
+    else if (e.type === 'tilt') { if ((said.tilt || 0) < 3) { said.tilt = (said.tilt || 0) + 1; floatText(scene, A, 'Rutsch!', new T.Vector3(e.x, e.y + 1.8, 0.4), '#2a6aa8'); } }
+    else if (e.type === 'bump') { sparks(scene, A, new T.Vector3(e.x, e.y - 0.2, 0.4), 14, '#e8fbff', 1.6); floatText(scene, A, 'Rumms!', new T.Vector3(e.x, e.y - 1.0, 0.4), '#3a6aa8'); }
+    else if (e.type === 'dash') sparks(scene, A, new T.Vector3(e.x, e.y, 0.4), 8, '#e8fbff', 1.0);
+    else if (e.type === 'plop') { sparks(scene, A, new T.Vector3(e.x, 0.2, 0.4), 14, '#eaf6ff', 1.6); floatText(scene, A, 'Plumps!', new T.Vector3(e.x, 2.6, 0.4), '#3a7ab8'); }
     else if (e.type === 'done') { cheer = 99; sparks(scene, A, new T.Vector3(e.x, 2, 0.5), 24, '#ffe066', 2.6); }
   };
   K.live(el, { scene, camera: cam, resize: fit, update(dt) { if (ctx.tick) ctx.tick(dt); sync(dt); } });
@@ -3745,6 +4203,9 @@ const SND = {
   swim: () => tone(240 + Math.random() * 80, 0.12, 'sine', 520, 0.035), flow: () => tone(260, 0.5, 'triangle', 200, 0.035), vent: () => { tone(300, 0.1, 'sine', 700, 0.05); setTimeout(() => tone(420, 0.1, 'sine', 900, 0.04), 90); },
   puff: () => tone(200, 0.9, 'sine', 520, 0.06), spikes: () => tone(1200, 0.12, 'triangle', 700, 0.05), pfft: () => tone(500, 0.6, 'sawtooth', 90, 0.03),
   lure: () => tone(880, 0.6, 'sine', 660, 0.04), snap: () => { tone(160, 0.12, 'square', 90, 0.08); setTimeout(() => tone(120, 0.1, 'square', 70, 0.06), 70); }, lighton: () => tone(520, 0.3, 'triangle', 780, 0.04),
+  air: () => { tone(500, 0.12, 'sine', 900, 0.05); setTimeout(() => tone(700, 0.15, 'sine', 1100, 0.04), 100); }, wobble: () => tone(1300, 0.35, 'triangle', 1500, 0.025), icefall: () => tone(1600, 0.3, 'sine', 500, 0.03),
+  shatter: () => { tone(2200, 0.08, 'square', 1500, 0.025); setTimeout(() => tone(1800, 0.1, 'triangle', 1100, 0.03), 50); }, freeze: () => tone(1500, 0.5, 'sine', 2400, 0.03), tilt: () => tone(220, 0.35, 'triangle', 140, 0.05),
+  dash: () => tone(260, 0.4, 'sawtooth', 600, 0.04), bump: () => { tone(80, 0.4, 'sine', 40, 0.22); setTimeout(() => tone(1400, 0.2, 'triangle', 900, 0.03), 120); }, plop: () => tone(140, 0.45, 'sine', 60, 0.18),
   buy: () => [660, 880, 1320].forEach((f, i) => setTimeout(() => tone(f, 0.14, 'triangle'), i * 90))
 };
 // Sammelding oben rechts je Land (eigene SVG, keine Emoji)
@@ -3757,6 +4218,8 @@ const ICON = {
   wueste: '<path d="M14 9 Q20 4 26 9 L24 12 L16 12Z" fill="#7cc04a"/><ellipse cx="20" cy="24" rx="11" ry="13" fill="#a8307e"/><g fill="#ffe08a"><circle cx="15" cy="19" r="1.3"/><circle cx="24" cy="18" r="1.3"/><circle cx="19" cy="25" r="1.3"/><circle cx="26" cy="27" r="1.3"/><circle cx="14" cy="29" r="1.3"/><circle cx="21" cy="32" r="1.3"/></g><ellipse cx="15" cy="17" rx="2.5" ry="4" fill="#fff" opacity=".35"/>',
   meer: '<path d="M20 6 L34 30 Q20 37 6 30Z" fill="#ffb3c6"/><g stroke="#e0708e" stroke-width="2" fill="none" stroke-linecap="round"><path d="M20 8 L20 33"/><path d="M20 8 L13 31"/><path d="M20 8 L27 31"/><path d="M20 8 L8 29"/><path d="M20 8 L32 29"/></g><ellipse cx="20" cy="33" rx="5" ry="2.5" fill="#f08aa6"/>',
   riff: '<circle cx="20" cy="21" r="13" fill="#f4f0ea"/><circle cx="20" cy="21" r="13" fill="none" stroke="#c8c0d8" stroke-width="1.5"/><ellipse cx="15" cy="15" rx="4" ry="3" fill="#fff"/><circle cx="25" cy="27" r="3" fill="#e0d8e8" opacity=".7"/>',
+  eis: '<path d="M20 2 L29 9 L29 31 L20 38 L11 31 L11 9Z" fill="#bff4ff" stroke="#3a90c8" stroke-width="1.6" stroke-linejoin="round"/><path d="M20 2 L20 38 M11 9 L29 31 M29 9 L11 31" stroke="#7fcbef" stroke-width="1" opacity=".7"/><path d="M14 11 L17 9 L17 26 L14 28Z" fill="#fff" opacity=".8"/>',
+  pol: '<path d="M20 12 Q18 6 24 3 M20 12 Q26 8 31 10" stroke="#3a9a4a" stroke-width="2.4" fill="none" stroke-linecap="round"/><ellipse cx="27" cy="9" rx="5" ry="2.4" fill="#4caf50" transform="rotate(20 27 9)"/><circle cx="12" cy="27" r="8" fill="#e0304e"/><circle cx="28" cy="27" r="8" fill="#e0304e"/><circle cx="20" cy="18" r="8" fill="#f04060"/><circle cx="9" cy="24" r="2.2" fill="#fff" opacity=".7"/><circle cx="25" cy="24" r="2.2" fill="#fff" opacity=".7"/><circle cx="17" cy="15" r="2.2" fill="#fff" opacity=".7"/>',
   tief: '<path d="M20 3 L24.5 15 L37 15.5 L27 23 L31 36 L20 28.5 L9 36 L13 23 L3 15.5 L15.5 15Z" fill="#8ff2ff" stroke="#2a7aa8" stroke-width="1.5" stroke-linejoin="round"/><circle cx="20" cy="20" r="4" fill="#fff"/>'
 };
 document.addEventListener('pointerdown', audio, { capture: true });
